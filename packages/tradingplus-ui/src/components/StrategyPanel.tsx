@@ -128,7 +128,7 @@ export function StrategyPanel({
   }, [r, sideFilter, sort])
 
   return (
-    <aside className="max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[var(--z-phone-panel)] max-md:h-[calc(55dvh+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)] max-md:w-full max-md:border-s-0 max-md:border-t flex w-96 shrink-0 flex-col border-s border-border bg-bg">
+    <aside className="max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[var(--z-phone-panel)] max-md:h-[var(--sheet-h)] max-md:pb-[env(safe-area-inset-bottom)] max-md:w-full max-md:border-s-0 max-md:border-t flex w-96 shrink-0 flex-col border-s border-border bg-bg">
       <header className="border-b border-border px-3 pb-3.5 pt-3">
         <div className="truncate text-xs font-semibold text-strong">{meta.title}</div>
         <div className="mt-1 flex flex-wrap gap-1">

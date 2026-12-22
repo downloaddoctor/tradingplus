@@ -4,6 +4,7 @@ import { GlobalTooltip } from './components/Tooltip'
 import { Splash } from './components/Splash'
 import { useLayouts } from './chart/layoutManager'
 import { Suspense, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Icon } from './components/Icon'
 import type { Bar, ChartType, Viewport } from '@tradingplus/chart-engine'
 import { createGapCloser, instrumentId, instrumentLabel } from '@tradingplus/data-adapters'
 import {
@@ -232,6 +233,8 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
     setPendingId(id)
   }
   const [olderTick, setOlderTick] = useState(0)
+  // phone bottom sheet: false = 55% of the screen, true = the whole screen
+  const [sheetFull, setSheetFull] = useState(false)
   const [endOpenKey, setEndOpenKey] = useState('')
   const endShownRef = useRef('')
   // key of the open provider symbol+step (changes in showRemote), so the live socket follows symbol and timeframe
@@ -300,6 +303,11 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
 
   const displayBarsRef = useRef(displayBars)
   displayBarsRef.current = displayBars
+
+  // the next panel opens at the normal sheet height again
+  useEffect(() => {
+    if (!panelTitle) setSheetFull(false)
+  }, [panelTitle])
 
   const { scriptOffset, scriptBars, runnerBars, scriptAnchorRef } = useScriptWindow(
     displayBars,
@@ -658,7 +666,10 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
         {
           '--axis-fs': canvasSettings.textSize + 'px',
           '--axis-fg': canvasSettings.textColor,
-          '--console-w': consoleW + 'px'
+          '--console-w': consoleW + 'px',
+          '--sheet-h': sheetFull
+            ? 'calc(100dvh - 2.5rem - env(safe-area-inset-top))'
+            : 'calc(55dvh + env(safe-area-inset-bottom))'
         } as React.CSSProperties
       }
     >
@@ -672,16 +683,27 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
         />
       )}
       {!fullscreen && panelTitle && (
-        <div className="fixed inset-x-0 bottom-[calc(55dvh+env(safe-area-inset-bottom))] z-[var(--z-phone-title)] flex h-10 items-center justify-between rounded-t-2xl border-t border-border bg-bg px-3 op-shadow-sheet md:hidden">
+        <div className="fixed inset-x-0 bottom-[var(--sheet-h)] z-[var(--z-phone-title)] flex h-10 items-center justify-between rounded-t-2xl border-t border-border bg-bg px-3 op-shadow-sheet md:hidden">
           <span className="text-sm font-semibold text-strong">{panelTitle}</span>
-          <button
-            type="button"
-            aria-label="Close panel"
-            onClick={closePanels}
-            className="icon-btn h-9 w-9 text-fg2 hover:text-strong"
-          >
-            ✕
-          </button>
+          <div className="flex items-center">
+            <button
+              type="button"
+              aria-label={sheetFull ? 'Shrink panel' : 'Fill the screen'}
+              title={sheetFull ? 'Shrink panel' : 'Fill the screen'}
+              onClick={() => setSheetFull((v) => !v)}
+              className="icon-btn h-9 w-9 text-fg2 hover:text-strong"
+            >
+              <Icon name={sheetFull ? 'minimize-2' : 'maximize-2'} size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label="Close panel"
+              onClick={closePanels}
+              className="icon-btn h-9 w-9 text-fg2 hover:text-strong"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
       {!fullscreen && (
@@ -773,7 +795,7 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
             It only runs the script on explicit Run; chart indicators run in ScriptIndicatorRunners. */}
         <div
           className={
-            'relative flex shrink-0 flex-col border-s border-border bg-bg max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[var(--z-phone-panel)] max-md:h-[calc(55dvh+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)] max-md:w-full max-md:border-s-0 max-md:border-t ' +
+            'relative flex shrink-0 flex-col border-s border-border bg-bg max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[var(--z-phone-panel)] max-md:h-[var(--sheet-h)] max-md:pb-[env(safe-area-inset-bottom)] max-md:w-full max-md:border-s-0 max-md:border-t ' +
             (fullscreen ||
             !(
               consoleOpen ||

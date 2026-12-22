@@ -78,7 +78,7 @@ export function AiChat() {
   const canSend = ready && !!text.trim()
 
   return (
-    <aside className="flex w-[22rem] shrink-0 flex-col border-s border-border bg-bg text-xs max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:z-[var(--z-phone-panel)] max-md:h-[calc(55dvh+env(safe-area-inset-bottom))] max-md:w-full max-md:border-s-0 max-md:border-t max-md:pb-[env(safe-area-inset-bottom)]">
+    <aside className="flex w-[22rem] shrink-0 flex-col border-s border-border bg-bg text-xs max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:z-[var(--z-phone-panel)] max-md:h-[var(--sheet-h)] max-md:w-full max-md:border-s-0 max-md:border-t max-md:pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <span className="text-[13px] font-semibold text-fg">AI chat</span>
         {backend && backend !== 'none' && (

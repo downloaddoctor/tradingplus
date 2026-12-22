@@ -27,6 +27,7 @@ const NAMES = [
   'panel-right',
   'terminal',
   'maximize-2',
+  'minimize-2',
   'x',
   'play',
   'square',
