@@ -1,6 +1,6 @@
 import type { BrokerModule } from '../registry'
 import { naviaFills, useNaviaData } from './data'
-import { naviaMargin, naviaTarget, placeNavia } from './orders'
+import { naviaEmulated, naviaMargin, naviaTarget, placeNavia } from './orders'
 
 export const navia: BrokerModule = {
   id: 'navia',
@@ -10,6 +10,7 @@ export const navia: BrokerModule = {
   contract: () => ({ derivative: false, charges: true }),
   margin: naviaMargin,
   place: placeNavia,
+  emulated: naviaEmulated,
   useData: useNaviaData,
   fills: naviaFills,
   staleKeys: ['navia:']

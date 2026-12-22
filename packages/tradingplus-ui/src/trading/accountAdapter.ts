@@ -3,7 +3,7 @@ import { useOrders } from './ordersStore'
 import {
   anyBrokerUsable,
   brokerMargin,
-  exitsAllowed,
+  exitsOffered,
   liveBrokerNow,
   paperMargin,
   paperReject,
@@ -80,7 +80,7 @@ const live: AccountAdapter = {
       : !liveBrokerNow()
         ? 'Add a broker account first (New account)'
         : null,
-  exits: exitsAllowed,
+  exits: exitsOffered,
   reject: () => null,
   margin: (t, ltp) => brokerMargin(t, ltp),
   place: async (t, ltp) => {

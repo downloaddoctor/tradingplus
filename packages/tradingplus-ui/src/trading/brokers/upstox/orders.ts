@@ -56,9 +56,29 @@ export async function upstoxMargin(t: Ticket, ltp: number): Promise<BrokerMargin
   }
 }
 
+/** True when the order reduces an open position of the same instrument and product: it frees margin, so it is never blocked by the margin check. */
+async function closesPosition(t: Ticket): Promise<boolean> {
+  const key = upstoxKey(t.sym)
+  if (!key) return false
+  try {
+    const r = await upstoxCall<{
+      data?: Array<{ instrument_token: string; quantity: number; product?: string }>
+    }>('positions')
+    const held = (r.data ?? []).find((p) => p.instrument_token === key && p.product === t.product)
+    return (
+      !!held &&
+      held.quantity !== 0 &&
+      held.quantity > 0 !== (t.side === 'BUY') &&
+      t.qty <= Math.abs(held.quantity)
+    )
+  } catch {
+    return false
+  }
+}
+
 export async function placeUpstox(t: Ticket, ltp: number): Promise<void> {
   // same pre-check as Navia: a failed margin read does not block the order
-  const m = await upstoxMargin(t, ltp)
+  const m = (await closesPosition(t)) ? null : await upstoxMargin(t, ltp)
   if (m && m.required > m.available)
     throw new Error('Not enough margin: needs ' + m.required + ', available ' + m.available)
   await sendUpstox(t, ltp)

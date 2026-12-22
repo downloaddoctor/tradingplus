@@ -1,6 +1,6 @@
 import type { BrokerModule } from '../registry'
 import { flattradeFills, useFlattradeData } from './data'
-import { flattradeTarget, placeFlattrade } from './orders'
+import { flattradeEmulated, flattradeTarget, placeFlattrade } from './orders'
 
 export const flattrade: BrokerModule = {
   id: 'flattrade',
@@ -14,6 +14,7 @@ export const flattrade: BrokerModule = {
   // the API has no per-order margin call: the exchange checks it
   margin: () => Promise.resolve(null),
   place: placeFlattrade,
+  emulated: flattradeEmulated,
   useData: useFlattradeData,
   fills: flattradeFills,
   staleKeys: ['flattrade:']

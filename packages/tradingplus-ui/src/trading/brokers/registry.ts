@@ -20,6 +20,16 @@ export interface LiveRow {
   text: string
 }
 
+/** Stop loss and target for a broker whose orders carry none (adapter exits=false): the trading layer sends a plain entry and, once it filled, the opposite orders (exitLinks.ts). */
+export interface EmulatedExits {
+  // signed net quantity of this ticket's instrument and product (long > 0); null when it cannot be read
+  netQty(t: Ticket): Promise<number | null>
+  // sends one plain order, once, and returns its order id ('' when the reply has none); throws on rejection
+  send(t: Ticket, ltp: number): Promise<string>
+  // cancels a waiting order by the id send returned
+  cancel(id: string): Promise<void>
+}
+
 export interface BrokerModule {
   // same id as the BrokerAdapter, the data provider and the chart symbol prefix ('upstox:...')
   id: string
@@ -44,6 +54,8 @@ export interface BrokerModule {
   // working orders and positions under the ticket, for brokers that list them there
   rows?(key: string): Promise<LiveRow[]>
   cancelRow?(row: LiveRow): Promise<void>
+  // present = the order panel offers a stop loss and target although the broker has none: they are sent as opposite orders
+  emulated?: EmulatedExits
 }
 
 const byId = new Map<string, BrokerModule>()

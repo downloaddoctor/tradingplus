@@ -405,14 +405,20 @@ export const exitsAllowed = (sym: string): boolean => {
   return b ? b.exits : true
 }
 
-/** Key of the symbol for the live broker (the one picked in the account panel), else null. */
+const ticketSym = (t: Ticket): string => t.sym
+
+/** True when the order panel may offer a stop loss and target: the broker sends them itself, or the trading layer holds them (exitLinks.ts). */
+export const exitsOffered = (sym: string): boolean =>
+  exitsAllowed(sym) || !!getBrokerModule(sym.slice(0, Math.max(0, sym.indexOf(':'))))?.emulated
+
+/** Key of the symbol for the broker that would get its order (the symbol's own broker, else the one picked in the account panel), else null. */
 export function tradeKey(sym: string): string | null {
-  return getBrokerModule(liveBrokerNow())?.key(sym) ?? null
+  return getBrokerModule(brokerOfSym(sym))?.key(sym) ?? null
 }
 
 /** Margin, available margin and charges of the live broker for this ticket (one shape for every broker). */
 export function brokerMargin(t: Ticket, ltp: number): Promise<BrokerMargin | null> {
-  const tr = getBrokerModule(liveBrokerNow())
+  const tr = getBrokerModule(brokerOfSym(ticketSym(t)))
   return tr ? tr.margin(t, ltp) : Promise.resolve(null)
 }
 
@@ -467,12 +473,15 @@ export function snapTicket(t: Ticket): Ticket {
   return { ...t, price: s(t.price), sl: s(t.sl), tp: s(t.tp) }
 }
 
-/** Sends a real order. With stop loss or target it is a GTT order (executes as LIMIT), else a regular v3 order. */
+import { placeWithExits } from './exitLinks'
+
+/** Sends a real order. With stop loss or target it is a GTT order (executes as LIMIT), else a regular v3 order; a broker without exits gets a plain entry and the opposite orders after the fill (exitLinks.ts). */
 export async function placeLive(ticket: Ticket, ltp: number): Promise<void> {
   const t = snapTicket(ticket)
   const tr = getBrokerModule(brokerOfSym(t.sym))
   if (!tr) throw new Error('Log in to a broker to trade live')
-  await tr.place(t, ltp)
+  if (tr.emulated && (t.sl !== undefined || t.tp !== undefined)) await placeWithExits(tr, t, ltp)
+  else await tr.place(t, ltp)
   // the account data (and the chart arrows) are asked again now, not by a timer
   ordersChanged()
 }
