@@ -1,0 +1,9 @@
+//@version=6
+// Showcase: sub-pane oscillators. MACD with histogram, RSI area, stochastic, rate of change.
+indicator('Showcase: oscillators', overlay=false)
+plot(ta.macd.line(close, 12, 26, 9), 'macd', color.blue)
+plot(ta.macd.signal(close, 12, 26, 9), 'signal', color.orange)
+plot(ta.macd.hist(close, 12, 26, 9), 'hist', color.gray, 1, plot.style_histogram)
+plot(ta.rsi(close, 14) - 50, 'rsi', color.purple, 2, plot.style_area)
+plot(ta.stoch(close, high, low, 14) - 50, 'stoch', color.aqua)
+plot(ta.roc(close, 10), 'roc', color.yellow, 1, plot.style_stepline)

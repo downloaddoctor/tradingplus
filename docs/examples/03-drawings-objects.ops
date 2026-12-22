@@ -1,0 +1,34 @@
+indicator('Showcase: drawings', overlay = true)
+// Boxes, lines, labels and a polyline, with arrow functions that use default args.
+
+var box b = na
+var line l = na
+var array<chart.point> pts = array.new<chart.point>()
+
+lighten(col, amount = 50) =>
+    amt = amount / 100
+    r = color.r(col) + (255 - color.r(col)) * amt
+    color.rgb(int(r), 128, 128)
+
+if bar_index % 20 == 0
+    b := box.new(left = bar_index, top = high, right = bar_index + 5, bottom = low, border_color = color.blue, bgcolor = color.new(color.blue, 90))
+    l := line.new(bar_index, close, bar_index + 5, close, color = color.red, width = 2)
+
+if not na(b)
+    b.set_right(bar_index)
+
+if not na(l)
+    l.set_x2(bar_index)
+
+if bar_index % 25 == 0
+    label.new(bar_index, high, 'L', yloc = yloc.abovebar, color = lighten(color.blue), textcolor = color.white, size = size.large)
+
+if barstate.islast
+    array.clear(pts)
+    array.push(pts, chart.point.from_index(bar_index - 30, low))
+    array.push(pts, chart.point.from_index(bar_index - 10, high))
+    array.push(pts, chart.point.from_index(bar_index, close))
+    polyline.new(pts, false, true, xloc.bar_index, color.orange, color.new(color.orange, 80))
+    array.clear(pts)
+
+plot(close, 'close', color.gray)

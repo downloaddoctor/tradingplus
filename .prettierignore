@@ -1,0 +1,9 @@
+dist
+node_modules
+.smoke
+coverage
+pnpm-lock.yaml
+AGENTS.md
+resume.md
+packages/tradingplus-ui/public/data/
+packages/tradingplus-ui/src/components/iconData.ts

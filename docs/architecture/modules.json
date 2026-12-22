@@ -1,0 +1,80 @@
+{
+  "modules": {
+    "plusscript-lang": { "allow": [] },
+    "data-adapters": { "allow": [] },
+    "chart-engine": { "allow": ["data-adapters"] },
+    "backtester": { "allow": ["plusscript-lang"] },
+    "ui/data": { "allow": ["data-adapters"] },
+    "ui/state": { "allow": ["ui/data"] },
+    "ui/theme": { "allow": ["ui/data", "ui/state"] },
+    "ui/workers": { "allow": ["backtester", "plusscript-lang"] },
+    "ui/chart": { "allow": ["chart-engine", "ui/data", "ui/state"] },
+    "ui/bars": { "allow": ["data-adapters", "ui/data"] },
+    "ui/script": {
+      "allow": [
+        "backtester",
+        "data-adapters",
+        "plusscript-lang",
+        "ui/chart",
+        "ui/state",
+        "ui/workers"
+      ]
+    },
+    "ui/ai": { "allow": ["ui/data", "ui/script"] },
+    "ui/alerts": { "allow": ["chart-engine", "data-adapters", "ui/state"] },
+    "ui/trading": { "allow": ["data-adapters", "ui/alerts", "ui/data"] },
+    "ui/workspace": { "allow": ["data-adapters", "ui/data"] },
+    "ui/mcp": {
+      "allow": ["backtester", "chart-engine", "data-adapters", "ui/data", "ui/script", "ui/state"]
+    },
+    "ui/sync": {
+      "allow": [
+        "data-adapters",
+        "ui/chart",
+        "ui/data",
+        "ui/script",
+        "ui/state",
+        "ui/trading",
+        "ui/workspace"
+      ]
+    },
+    "ui/dev": { "allow": ["data-adapters", "ui/bars", "ui/data"] },
+    "ui/components": {
+      "allow": [
+        "chart-engine",
+        "data-adapters",
+        "ui/ai",
+        "ui/alerts",
+        "ui/bars",
+        "ui/chart",
+        "ui/data",
+        "ui/dev",
+        "ui/mcp",
+        "ui/script",
+        "ui/state",
+        "ui/sync",
+        "ui/theme",
+        "ui/trading",
+        "ui/workspace"
+      ]
+    },
+    "ui/app": {
+      "allow": [
+        "chart-engine",
+        "data-adapters",
+        "ui/alerts",
+        "ui/bars",
+        "ui/chart",
+        "ui/components",
+        "ui/data",
+        "ui/dev",
+        "ui/mcp",
+        "ui/script",
+        "ui/state",
+        "ui/sync",
+        "ui/trading",
+        "ui/workspace"
+      ]
+    }
+  }
+}

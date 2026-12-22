@@ -1,0 +1,11 @@
+/* typecheck only */ {
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": { "@tradingplus/lang": ["../plusscript-lang/src"] }
+  },
+  "include": ["src"]
+}

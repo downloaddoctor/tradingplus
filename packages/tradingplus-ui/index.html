@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#000000" />
+    <meta name="description" content="Offline-first charting platform with PlusScript" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // first paint in the saved colours, before the app's CSS and JS load; the surface map mirrors SURF_VARS in state/themeStyle.ts (applyAccentStyle takes over)
+      try {
+        var root = document.documentElement
+        var mode = localStorage.getItem('tradingplus.theme') === 'light' ? 'light' : 'dark'
+        if (mode === 'light') {
+          root.dataset.theme = 'light'
+        }
+        var tpl = JSON.parse(localStorage.getItem('tradingplus.themeAccent') || 'null')
+        if (tpl && typeof tpl.accent === 'string') {
+          root.style.setProperty('--color-accent', tpl.accent)
+          if (tpl[mode]) {
+            var m = {
+              bg: ['--color-bg'],
+              raised: ['--color-raised'],
+              border: ['--color-border'],
+              line: ['--color-line'],
+              hover: ['--color-hover2', '--color-line2']
+            }
+            for (var k in m)
+              if (typeof tpl[mode][k] === 'string')
+                m[k].forEach(function (n) {
+                  root.style.setProperty(n, tpl[mode][k])
+                })
+          }
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      /* THE startup loader: #boot below is the only loader (never re-created, so its beat keeps going until the app is ready); components/Splash.tsx adds splash-load-end to start its end animation, then removes it */
+      :root {
+        --color-bg: #000000;
+        --color-border: #262626;
+        --color-muted: #787b86;
+        --color-accent: #2962ff;
+      }
+      :root[data-theme='light'] {
+        --color-bg: #ffffff;
+        --color-border: #e0e3eb;
+      }
+      .splash {
+        position: fixed;
+        inset: 0;
+        z-index: 75;
+        background: var(--color-bg);
+      }
+      html {
+        background: var(--color-bg);
+      }
+      .splash-load {
+        position: fixed;
+        z-index: 76;
+        pointer-events: none;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        color: var(--color-muted);
+        font-size: 12px;
+      }
+      /* heartbeat loader: the core beats while loading; when the app is ready (#boot gets splash-load-end) the beat speeds up, particles gather into the core, then the core pops and a ring and the particles burst out, before Splash.tsx opens the circle reveal */
+      .sp-pl {
+        position: relative;
+        flex: none;
+        width: 10px;
+        height: 10px;
+      }
+      .sp-core,
+      .sp-rg,
+      .sp-dt {
+        position: absolute;
+        box-sizing: border-box;
+        border-radius: 9999px;
+      }
+      .sp-core {
+        inset: 0;
+        background: var(--color-accent);
+        animation: sp-beat 1.3s ease-in-out infinite;
+      }
+      .sp-rg {
+        inset: 0;
+        border: 1px solid var(--color-accent);
+        opacity: 0;
+        animation: sp-ring 1.3s ease-out infinite;
+      }
+      .sp-dt {
+        left: 3px;
+        top: 3px;
+        width: 4px;
+        height: 4px;
+        background: var(--color-accent);
+        opacity: 0;
+      }
+      .sp-dt:nth-child(4) {
+        --a: 0deg;
+      }
+      .sp-dt:nth-child(5) {
+        --a: 45deg;
+      }
+      .sp-dt:nth-child(6) {
+        --a: 90deg;
+      }
+      .sp-dt:nth-child(7) {
+        --a: 135deg;
+      }
+      .sp-dt:nth-child(8) {
+        --a: 180deg;
+      }
+      .sp-dt:nth-child(9) {
+        --a: 225deg;
+      }
+      .sp-dt:nth-child(10) {
+        --a: 270deg;
+      }
+      .sp-dt:nth-child(11) {
+        --a: 315deg;
+      }
+      .splash-load-end .sp-core {
+        animation:
+          sp-beat 0.45s ease-in-out 1,
+          sp-pop 0.15s ease-in 0.4s forwards;
+      }
+      .splash-load-end .sp-rg:nth-child(2) {
+        animation: sp-burst 0.5s cubic-bezier(0.2, 0.6, 0.4, 1) 0.4s forwards;
+      }
+      .splash-load-end .sp-rg:nth-child(3) {
+        animation: none;
+      }
+      .splash-load-end .sp-dt {
+        animation: sp-gather 0.9s ease-in-out forwards;
+      }
+      @keyframes sp-beat {
+        0%,
+        40%,
+        100% {
+          scale: 1;
+        }
+        10%,
+        50% {
+          scale: 1.5;
+        }
+        25% {
+          scale: 1.25;
+        }
+        60% {
+          scale: 1;
+        }
+      }
+      @keyframes sp-ring {
+        0%,
+        40%,
+        100% {
+          inset: 0;
+          opacity: 0;
+        }
+        10% {
+          inset: 0;
+          opacity: 0.4;
+        }
+        35% {
+          inset: -11px;
+          opacity: 0;
+        }
+        50% {
+          inset: 0;
+          opacity: 0.4;
+        }
+        75% {
+          inset: -11px;
+          opacity: 0;
+        }
+      }
+      @keyframes sp-pop {
+        to {
+          scale: 0;
+        }
+      }
+      @keyframes sp-burst {
+        from {
+          inset: 0;
+          opacity: 0.5;
+        }
+        to {
+          inset: -65px;
+          opacity: 0;
+        }
+      }
+      @keyframes sp-gather {
+        0% {
+          transform: rotate(var(--a)) translateY(-60px);
+          opacity: 0;
+        }
+        40% {
+          transform: rotate(var(--a)) translateY(-8px);
+          opacity: 1;
+        }
+        44% {
+          transform: rotate(var(--a)) translateY(0);
+          opacity: 1;
+        }
+        100% {
+          transform: rotate(var(--a)) translateY(-80px);
+          opacity: 0;
+        }
+      }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media = 'all'"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <title>Trading+</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="boot" role="status" aria-label="Loading" class="splash-load">
+      <span class="sp-pl"
+        ><i class="sp-core"></i><i class="sp-rg"></i><i class="sp-rg"></i><i class="sp-dt"></i
+        ><i class="sp-dt"></i><i class="sp-dt"></i><i class="sp-dt"></i><i class="sp-dt"></i
+        ><i class="sp-dt"></i><i class="sp-dt"></i><i class="sp-dt"></i
+      ></span>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,102 @@
+(* PlusScript grammar (EBNF) - reflects the implemented toolchain in packages/plusscript-lang *)
+(* Execution model: Pine-style. When a script reads series (open/high/low/close/volume/time,
+   x[n]) or barstate.*, the whole body runs once per bar. Top-level "var" initialises on bar 0
+   only; ":=" reassigns. Reads before bar 0 yield NaN. *)
+
+(* Lexical elements *)
+identifier ::= letter (letter | digit)* ("." letter (letter | digit)*)*;
+letter ::= "A".."Z" | "a".."z" | "_";
+digit ::= "0".."9";
+number ::= digit+ ("." digit+)?;
+string ::= '"' (character - '"')* '"' | "'" (character - "'")* "'";
+comment ::= "//" [^newline]* | "/*" .* "*/";
+
+(* Whitespace, comments and ";" are ignored between tokens. *)
+
+program ::= statement*;
+
+statement ::= var_decl | assign | reassign | set_index | for_stmt | while_stmt | if_stmt | fill_stmt
+            | fn_decl | return_stmt | break_stmt | continue_stmt | plot_stmt | expr_stmt;
+
+var_decl ::= "var" type? identifier ("=" expression)?;
+type ::= identifier ("<" type_args ">")? ("[" "]")*; (* Pine type qualifiers are parsed and ignored: float, array<chart.point>, color[] *)
+type_args ::= identifier ("," identifier)*;
+type_decl ::= "type" identifier "{" (identifier ("=" expression)?)* "}"; (* UDT; T.new(...) builds a record; a.b reads, a.b := v writes *)
+(* Implicit declaration: first "x = expr" declares x; at top level it re-evaluates every bar. *)
+assign ::= identifier "=" expression | identifier ("+=" | "-=" | "*=" | "/=" | "%=") expression; (* compound: x op= y is x = x op y; x must already exist *)
+reassign ::= identifier ":=" expression;
+set_index ::= identifier "[" expression "]" ("=" | ("+=" | "-=" | "*=" | "/=" | "%=")) expression; (* array element compound assignment *)
+
+block ::= "{" statement* "}" | statement;
+
+for_stmt ::= "for" identifier "=" expression "to" expression ("by" expression)? block; (* descending when from > to *)
+while_stmt ::= "while" expression block;
+if_stmt ::= "if" expression block ("else" (if_stmt | block))?;
+
+(* Indentation blocks: if/else/for/while headers may span several lines; a header line ending in an operator or/and continues, so the body block opens at the next deeper line that does not continue it. *)
+(* Functions are declared at top level only; they are hoisted. *)
+fn_decl ::= "fn" identifier "(" (param ("," param)*)? ")" "{" statement* "}"
+        | identifier "(" (param ("," param)*)? ")" "=>" block; (* Pine arrow function; indentation blocks allowed *)
+param ::= type? identifier ("=" expression)?; (* trailing args may be omitted or passed by name *)
+tuple_stmt ::= "[" identifier ("," identifier)* "]" "=" expression;
+return_stmt ::= "return" expression?;
+break_stmt ::= "break";
+continue_stmt ::= "continue";
+
+plot_stmt ::= (identifier "=")? "plot" "(" expression ("," plot_arg)* ")"; (* handle form h = plot(...) usable by fill *)
+plot_arg ::= string | color | number | expression | named_plot_arg; (* positional: title, color (literal or runtime expr), width 0.5..8, extra plot.style_* ignored *)
+named_plot_arg ::= "title" "=" string | "color" "=" expression | "linewidth" "=" number | "display" "=" expression | "offset" "=" ("-")? number; (* offset = integer literal bar shift; gaps are NaN *)
+fill_stmt ::= "fill" "(" identifier "," identifier ("," "color" "=" expression)? ("," "display" "=" expression)? ")"; (* fills between two plot handles; color may be dynamic per bar *)
+display_const ::= "display.none" | "display.pane" | "display.data_window" | "display.price_scale" | "display.status_line" | "display.all";
+color ::= color_const | string;
+color_const ::= "color.red" | "color.green" | "color.blue" | "color.orange" | "color.yellow"
+              | "color.purple" | "color.white" | "color.gray" | "color.aqua";
+expr_stmt ::= expression;
+
+(* Expressions, lowest to highest precedence *)
+expression ::= ternary;
+ternary ::= logical_or ("?" expression ":" expression)?;
+logical_or ::= logical_and ("or" logical_and)*;
+logical_and ::= equality ("and" equality)*;
+equality ::= relational (("==" | "!=") relational)*;
+relational ::= additive (("<" | "<=" | ">" | ">=") additive)*;
+additive ::= multiplicative (("+" | "-") multiplicative)*;
+multiplicative ::= unary (("*" | "/" | "%") unary)*;
+unary ::= ("!" | "-") unary | postfix;
+postfix ::= primary call_suffix? (index_suffix | member_suffix)*;
+member_suffix ::= "." identifier call_suffix?; (* field read (GETF) or method call: get set push size last remove pop first shift clear sum avg min max includes indexof insert unshift reverse copy slice concat set_* delete *)
+primary ::= number | string | "true" | "false" | identifier | "(" expression ")" | array_literal | log_call | if_expr | for_expr;
+(* if/for as expressions: value = last statement of the taken block (na if no else / empty); for yields the last iteration's value *)
+if_expr ::= "if" expression block ("else" (if_expr | block))?;
+for_expr ::= "for" identifier "=" expression "to" expression block;
+log_call ::= "log" "(" (expression ("," expression)*)? ")";
+array_literal ::= "[" (expression ("," expression)*)? "]";
+call_suffix ::= "(" (expression ("," expression)*)? ")";
+index_suffix ::= "[" expression "]";
+
+(* Builtins:
+   series:   time open high low close volume   (current bar; x[n] = n bars back, NaN if out of range)
+   barstate: barstate.isfirst barstate.islast barstate.isrealtime barstate.isconfirmed barstate.ishistory
+   chart:    bars() open(i) high(i) low(i) close(i) volume(i) time(i)   (legacy index accessors)
+   math:     abs sqrt floor ceil round min max pow
+   array:    len(a) push(a, v)
+   ta:       ta.sma(src, n) ta.ema(src, n) ta.rma(src, n) ta.rsi(src, n) ta.highest(src, n)
+             ta.lowest(src, n) ta.stdev(src, n) ta.bbands.upper(src, n, mult) ta.bbands.lower(src, n, mult) ta.bbands.basis(src, n, mult) ta.macd.line(src, fast, slow, sig) ta.macd.signal(src, fast, slow, sig) ta.macd.hist(src, fast, slow, sig) ta.linreg(src, n, offset) ta.atr(n) ta.tr() ta.change(src) ta.cum(src) ta.sum(src, n) ta.wma(src, n) ta.highestbars(src, n) ta.lowestbars(src, n) ta.barssince(cond) ta.crossover(a, b) ta.crossunder(a, b) ta.cross(a, b)
+   index:    bar_index   (zero-based index of the current bar)
+   plot:     plot(...) style=plot.style_* (line circles cross area stepline histogram columns) offset=expr; plotshape/plotchar(cond, color=, location=, style=); indicator(overlay=bool)
+   draw:     box.new line.new label.new polyline.new chart.point.from_index(x, y) → records in RunResult.draws; x.set_*(v) x.delete()
+   alert:    alert(msg, alert.freq_*)
+   str:      str.tostring str.length str.upper str.lower str.contains   ('+' concatenates)
+   syminfo:  syminfo.mintick syminfo.ticker; timeframe.in_seconds() timeframe.isintraday timeframe.isdaily timeframe.period
+   ta+:      ta.pivothigh/pivotlow(src, left, right) ta.valuewhen(cond, src, n) ta.roc ta.mom ta.cci ta.median ta.percentrank ta.stoch(close, high, low, n) ta.obv() ta.vwap() [line, dir] = ta.supertrend(factor, n)
+   strategy: strategy("title") strategy.entry(id, strategy.long|short, qty) strategy.close(id) strategy.close_all() strategy.exit(id, from_entry, stop=price, limit=price) → RunResult.trades (fills at next bar open)
+   array+:   array.new<T>(n, v) array.new_float/int/bool array.from(...) array.get/set/push/pop/shift/unshift/insert/remove/clear/size/first/last (negative indices allowed)
+   alerts:   alertcondition(cond, title)   (records bars where cond is true)
+   overlay:  bgcolor(cond, color)   (colours bars where cond is true)
+   header:   indicator("title") (no runtime effect; "//@version=n" is an ordinary comment)
+   input:    input.int("name", numberLiteral) input.float("name", numberLiteral) input.bool(true|false, "title") input.color(default, ...) input.string(default, ...)  # color/string pass through the default expression (no editable InputDef); Pine forms input.int(20, "Length") also accepted; default must be a literal; value editable at runtime via RunOptions.inputs
+  tuple:    [a, b, c] = ta.macd(src, fast, slow, sig) | ta.bbands(src, n, mult)  # destructuring statement
+  named:    f(x, title="t", color=color.new(color.red, 30), linewidth=2)  # named args only for plot, indicator, input.*
+  colors:   color.red color.green color.blue color.orange color.yellow color.purple color.white color.gray color.aqua color.fuchsia color.lime color.teal color.maroon color.black color.silver color.navy color.olive, #RRGGBB, #RRGGBBAA
+   overlay:  hline(price)   (bar mode keeps the last bar's value)
+   output:   log(...) plot(x, "title", color) *)

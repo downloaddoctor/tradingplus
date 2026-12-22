@@ -1,0 +1,504 @@
+@import 'tailwindcss';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-app, Inter, system-ui, -apple-system, sans-serif);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Script editor face (set in Settings → Theme → Editor font); ligatures stay on, layers share one font. */
+.font-editor {
+  font-family: var(--font-editor, ui-monospace, Consolas, monospace);
+  font-variant-ligatures: contextual;
+}
+
+/* Text stays selectable only where the user types or edits. */
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Native controls follow the app theme; base layer so utility classes still win. */
+@layer base {
+  select,
+  option,
+  optgroup,
+  textarea,
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']) {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+  }
+}
+
+/* Cursors: Tailwind preflight resets buttons to the default arrow, so every clickable thing gets its pointer here (base layer: cursor-* utilities such as resize, move, help and crosshair still win). */
+@layer base {
+  button,
+  summary,
+  select,
+  a[href],
+  label:has(input[type='checkbox'], input[type='radio'], input[type='range'], input[type='color']),
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='option'],
+  [role='menuitem'],
+  [role='menuitemcheckbox'],
+  [role='menuitemradio'],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  input[type='color'],
+  input[type='file'],
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'] {
+    cursor: pointer;
+  }
+  ::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled='true'],
+  label:has(input:disabled) {
+    cursor: default;
+  }
+  input:not(
+    [type='checkbox'],
+    [type='radio'],
+    [type='range'],
+    [type='color'],
+    [type='file'],
+    [type='button'],
+    [type='submit'],
+    [type='date'],
+    [type='time'],
+    [type='datetime-local']
+  ),
+  textarea {
+    cursor: text;
+  }
+  input:disabled,
+  textarea:disabled {
+    cursor: default;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+
+/* opt-in: a scroll area with this class reserves its scrollbar space on both sides, so content stays centered with or without a scrollbar */
+.scroll-area {
+  scrollbar-gutter: stable both-edges;
+}
+
+/* theme change: the new theme is revealed by a growing circle (themeReveal.ts) */
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* startup loader (components/Splash.tsx): base .splash, .splash-load and .sp-* loader pieces live in index.html so the loader shows before this file loads; z 75 is below the proxy setup dialog (z 80) */
+/* a growing hole in the background, so the app shows through it */
+.splash-go {
+  pointer-events: none;
+  background: radial-gradient(
+    circle at center,
+    transparent var(--splash-hole),
+    var(--color-bg) calc(var(--splash-hole) + 1px)
+  );
+  animation: splash-open 0.5s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@property --splash-hole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes splash-open {
+  to {
+    --splash-hole: 75vmax;
+  }
+}
+
+/* Keyboard focus ring for every control (mouse clicks do not show it). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+}
+[role='dialog']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* proxy status icon: searching Wi-Fi bars */
+/* Loops while an attempt is open: start gray, fill from the dot outwards, hold red. ProxyStatus ends the attempt in
+   the red part of a loop, so the countdown follows without a flash. Lucide wifi paths are dot, outer, middle, inner. */
+@keyframes tradingplus-wifi-1 {
+  0% {
+    stroke: var(--color-muted);
+  }
+  8%,
+  100% {
+    stroke: var(--color-down);
+  }
+}
+@keyframes tradingplus-wifi-2 {
+  0%,
+  18% {
+    stroke: var(--color-muted);
+  }
+  26%,
+  100% {
+    stroke: var(--color-down);
+  }
+}
+@keyframes tradingplus-wifi-3 {
+  0%,
+  36% {
+    stroke: var(--color-muted);
+  }
+  44%,
+  100% {
+    stroke: var(--color-down);
+  }
+}
+@keyframes tradingplus-wifi-4 {
+  0%,
+  54% {
+    stroke: var(--color-muted);
+  }
+  62%,
+  100% {
+    stroke: var(--color-down);
+  }
+}
+.proxy-searching > * {
+  animation: 1.5s linear infinite both;
+}
+.proxy-searching > :nth-child(1) {
+  animation-name: tradingplus-wifi-1;
+}
+.proxy-searching > :nth-child(4) {
+  animation-name: tradingplus-wifi-2;
+}
+.proxy-searching > :nth-child(3) {
+  animation-name: tradingplus-wifi-3;
+}
+.proxy-searching > :nth-child(2) {
+  animation-name: tradingplus-wifi-4;
+}
+/* without motion the mark stays red while disconnected */
+@media (prefers-reduced-motion: reduce) {
+  .proxy-searching > * {
+    animation-name: none;
+    stroke: var(--color-down);
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* THE backdrop behind every modal, sheet and search overlay; one colour and strength so they all dim the app alike */
+.op-scrim {
+  background: color-mix(in srgb, var(--color-scrim) 60%, transparent);
+}
+/* THE shadows: centred dialogs and panels, bottom sheets, popups and popovers */
+.op-shadow-panel {
+  box-shadow: 0 24px 80px color-mix(in srgb, var(--color-scrim) 55%, transparent);
+}
+.op-shadow-sheet {
+  box-shadow: 0 -8px 24px color-mix(in srgb, var(--color-scrim) 35%, transparent);
+}
+.op-shadow-pop {
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-scrim) 35%, transparent);
+}
+
+/* THE square icon button: centred glyph, rounded, border-coloured hover; size and text colour stay on the element */
+@utility icon-btn {
+  @apply flex items-center justify-center rounded-md hover:bg-border;
+}
+
+/* THE outlined action button (Defaults, Import, Cancel-style); override the height with !h-* */
+@utility ghost-btn {
+  @apply h-9 rounded-md border border-border px-3 text-xs text-fg hover:border-border2 hover:bg-border disabled:opacity-40;
+}
+
+/* the compact ghost button of the orders panel */
+@utility action-btn {
+  @apply ghost-btn h-7! shrink-0 font-semibold;
+}
+
+.op-check {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-bg);
+}
+.op-check:hover {
+  border-color: var(--color-fg);
+}
+.op-check:checked {
+  border-color: var(--color-fg);
+  background: var(--color-fg);
+}
+.op-check:checked::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--color-bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Icons keep one screen-pixel stroke width at every size (Icon.tsx sets stroke-width in px). */
+.ic * {
+  vector-effect: non-scaling-stroke;
+}
+
+.op-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  cursor: pointer;
+  /* filled part = --fill (set inline as a percentage), rest = border colour */
+  background: linear-gradient(
+    to right,
+    var(--color-accent) 0,
+    var(--color-accent) var(--fill, 0%),
+    var(--color-border) var(--fill, 0%),
+    var(--color-border) 100%
+  );
+}
+.op-range::-moz-range-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-border);
+}
+.op-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+}
+.op-range:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.op-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-strong);
+  border: 2px solid var(--color-bg);
+}
+.op-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-strong);
+  border: 2px solid var(--color-bg);
+}
+
+.op-alpha {
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  cursor: ew-resize;
+}
+.op-alpha::-webkit-slider-thumb {
+  cursor: ew-resize;
+}
+.op-alpha::-moz-range-thumb {
+  cursor: ew-resize;
+}
+.op-alpha:active,
+.op-alpha:active::-webkit-slider-thumb,
+.op-alpha:active::-moz-range-thumb {
+  cursor: grabbing;
+}
+.op-alpha::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color-bg);
+  border: 2px solid var(--color-strong);
+}
+.op-alpha::-moz-range-thumb {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-bg);
+  border: 2px solid var(--color-strong);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+@theme static {
+  --color-bg: #000000;
+  --color-line2: #0c0c0c;
+  --color-hover2: #1a1a1a;
+  --color-raised: #1c1c1c;
+  --color-border: #262626;
+  --color-border2: #3a3a3a;
+  --color-line: #1f1f1f;
+  --color-fg: #d1d4dc;
+  --color-fg2: #b2b5be;
+  --color-muted: #787b86;
+  --color-strong: #ffffff;
+  --color-accent: #2962ff;
+  --color-up: #089981;
+  --color-down: #f23645;
+  --color-warn: #f5c542;
+  --color-orange: #ff9800;
+  --color-on-accent: #ffffff;
+  --color-scrim: #000000;
+  --color-dim: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-accent) 15%, black) 60%,
+    transparent
+  );
+  --color-purple: #9c27b0;
+  --color-cyan: #00bcd4;
+  --color-syn-fn: #dcdcaa;
+  --color-syn-kw: #c586c0;
+  --color-syn-num: #b5cea8;
+  --color-syn-str: #ce9178;
+  --color-syn-com: #6a9955;
+  --color-syn-lit: #569cd6;
+  --color-syn-const: #4fc1ff;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-line2: #f0f3fa;
+  --color-hover2: #f0f3fa;
+  --color-raised: #f0f3fa;
+  --color-border: #e0e3eb;
+  --color-border2: #c9ccd6;
+  --color-line: #eceff4;
+  --color-fg: #131722;
+  --color-fg2: #434651;
+  --color-muted: #787b86;
+  --color-strong: #000000;
+  --color-accent: #2962ff;
+  --color-up: #089981;
+  --color-down: #f23645;
+  --color-warn: #f5c542;
+  --color-orange: #ff9800;
+  --color-on-accent: #ffffff;
+  --color-scrim: #000000;
+  --color-dim: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-accent) 25%, black) 50%,
+    transparent
+  );
+  --color-purple: #9c27b0;
+  --color-cyan: #00bcd4;
+  --color-syn-fn: #795e26;
+  --color-syn-kw: #af00db;
+  --color-syn-num: #098658;
+  --color-syn-str: #a31515;
+  --color-syn-com: #008000;
+  --color-syn-lit: #0000ff;
+  --color-syn-const: #0070c1;
+}
+
+/* phones: a favorites bar that does not fit becomes a column (useVerticalBar).
+   In the base layer so these !important rules beat the utility classes. */
+@layer base {
+  @media (max-width: 767px) {
+    .bar-v {
+      flex-direction: column !important;
+      max-height: calc(100% - 5rem);
+      overflow-y: auto;
+    }
+    /* a dragged bar keeps the place the user gave it */
+    .bar-v:not(.moved) {
+      translate: none !important;
+      left: 0.25rem !important;
+      top: 4.5rem !important;
+    }
+  }
+}
+
+/* z-index scale: THE one place for layer order, use z-[var(--z-name)], never a bare number */
+:root {
+  --z-chart-base: 10;
+  --z-chart-line: 11;
+  --z-chart-hit: 12;
+  --z-overlay: 20;
+  --z-hud: 30;
+  --z-toolbar: 40;
+  --z-toolbar-top: 41;
+  --z-phone-scrim: 44;
+  --z-phone-nav: 46;
+  --z-phone-panel: 48;
+  --z-phone-title: 49;
+  --z-debug: 50;
+  --z-sheet: 60;
+  --z-modal: 70;
+  --z-modal-high: 80;
+  --z-menu: 90;
+  --z-field-pop: 95;
+  --z-popup: 100;
+  --z-confirm: 110;
+  --z-login: 120;
+  --z-tooltip: 300;
+  --z-top: 99999;
+  --z-guide: 42;
+}

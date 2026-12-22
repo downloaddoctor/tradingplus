@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@tradingplus/lang": ["../plusscript-lang/src"],
+      "@tradingplus/backtester": ["../tradingplus-backtester/src"],
+      "@tradingplus/chart-engine": ["../tradingplus-chart-engine/src"],
+      "@tradingplus/data-adapters": ["../tradingplus-data-adapters/src"]
+    }
+  },
+  "include": ["src", "vite.config.ts", "hostProxy.ts"]
+}

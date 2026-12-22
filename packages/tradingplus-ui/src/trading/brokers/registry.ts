@@ -1,0 +1,66 @@
+// THE broker extension contract of the UI. One folder per broker (brokers/<id>/) exports a BrokerModule; brokers/index.ts
+// registers it. Shared code (order panel, chart, account scope, fills, cache) reads this registry and never names a broker.
+// The login and data side of the same id is a BrokerAdapter in data-adapters/src/brokers/<id>/.
+// This file imports types only, so any module may read it without creating an import cycle.
+import type { AccountData } from '../accountTypes'
+import type { Order } from '../orders'
+import type { Ticket } from '../trading'
+
+/** Margin asked for a ticket, the margin available and the charges. */
+export interface BrokerMargin {
+  required: number
+  available: number
+  charges: number
+}
+
+/** A working order or position listed under the order ticket. */
+export interface LiveRow {
+  id: string
+  kind: 'order' | 'gtt' | 'position'
+  text: string
+}
+
+export interface BrokerModule {
+  // same id as the BrokerAdapter, the data provider and the chart symbol prefix ('upstox:...')
+  id: string
+  // Indian exchange instruments: INR, tick floor and exchange order limits apply
+  indian: boolean
+  // drawn icon, used when public/icons/providers/<id>.png is missing
+  mark: { bg: string; fg: string; text: string }
+  // the broker's own key of a chart symbol, null when it cannot trade it
+  key(sym: string): string | null
+  // derivative = future or option; charges = the NSE / BSE charge rates apply
+  contract(sym: string): { derivative: boolean; charges: boolean }
+  // null when the broker cannot be asked
+  margin(t: Ticket, ltp: number): Promise<BrokerMargin | null>
+  // sends the order (its own pre-checks included); throws on rejection
+  place(t: Ticket, ltp: number): Promise<void>
+  // account data of the shown account: a hook, built on useBrokerSource (brokerLayer.ts)
+  useData(): AccountData
+  // executions drawn on the chart
+  fills(): Promise<Order[]>
+  // shared() cache key prefixes an order can change
+  staleKeys: string[]
+  // working orders and positions under the ticket, for brokers that list them there
+  rows?(key: string): Promise<LiveRow[]>
+  cancelRow?(row: LiveRow): Promise<void>
+}
+
+const byId = new Map<string, BrokerModule>()
+
+/** Adds a broker, or replaces the one with the same id. */
+export function registerBrokerModule(m: BrokerModule): void {
+  byId.set(m.id, m)
+}
+
+export const listBrokerModules = (): BrokerModule[] => [...byId.values()]
+
+export const getBrokerModule = (id: string | null | undefined): BrokerModule | undefined =>
+  id ? byId.get(id) : undefined
+
+/** The broker whose id prefixes this chart symbol. */
+export const moduleOfSym = (sym: string): BrokerModule | undefined =>
+  getBrokerModule(sym.slice(0, Math.max(0, sym.indexOf(':'))))
+
+/** True for symbols of a broker that trades Indian exchanges. */
+export const isIndianSym = (sym: string): boolean => moduleOfSym(sym)?.indian ?? false

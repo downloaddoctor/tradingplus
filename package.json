@@ -1,0 +1,47 @@
+{
+  "name": "tradingplus",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "description": "Offline-first charting platform with PlusScript",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @tradingplus/ui dev",
+    "build": "pnpm --filter @tradingplus/ui build",
+    "preview": "pnpm --filter @tradingplus/ui preview",
+    "dev:lan": "pnpm --filter @tradingplus/ui exec vite --host",
+    "preview:lan": "pnpm --filter @tradingplus/ui exec vite preview --host",
+    "dev:isolate": "pnpm --filter @tradingplus/ui exec vite --mode isolate",
+    "prod": "pnpm build && pnpm --filter @tradingplus/ui exec vite preview --mode isolate",
+    "bt:build": "pnpm --filter @tradingplus/ui exec tsc ../tradingplus-backtester/src/index.ts --ignoreConfig --outDir ../../.smoke-bt --module commonjs --target ES2022 --moduleResolution bundler --skipLibCheck --esModuleInterop",
+    "mcp:call": "node scripts/mcp-call.cjs",
+    "mcp": "node scripts/mcp-server.cjs",
+    "backtest": "node scripts/backtest.cjs",
+    "sweep": "node scripts/sweep.cjs",
+    "check:ui": "pnpm --filter @tradingplus/ui exec tsc --noEmit",
+    "check:pkgs": "pnpm --filter @tradingplus/ui exec tsc -p ../plusscript-lang/tsconfig.json && pnpm --filter @tradingplus/ui exec tsc -p ../tradingplus-data-adapters/tsconfig.json && pnpm --filter @tradingplus/ui exec tsc -p ../tradingplus-chart-engine/tsconfig.json && pnpm --filter @tradingplus/ui exec tsc -p ../tradingplus-backtester/tsconfig.json",
+    "format": "node scripts/prettier-changed.cjs --write",
+    "format:all": "prettier --write . --log-level warn",
+    "format:check": "node scripts/prettier-changed.cjs",
+    "bench": "node --expose-gc scripts/bench.cjs",
+    "test:arch": "node scripts/check-arch.cjs && node scripts/check-docs.cjs",
+    "lint": "eslint .",
+    "test:unit": "vitest run",
+    "coverage": "vitest run --coverage",
+    "test": "pnpm check:ui && pnpm check:pkgs && pnpm test:arch && pnpm test:unit && pnpm lint && pnpm format:check",
+    "lang:build": "pnpm --filter @tradingplus/ui exec tsc ../plusscript-lang/src/index.ts --ignoreConfig --outDir ../../.smoke --module commonjs --target ES2022 --moduleResolution bundler --skipLibCheck --esModuleInterop"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

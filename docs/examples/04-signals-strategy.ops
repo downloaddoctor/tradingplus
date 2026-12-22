@@ -1,0 +1,17 @@
+strategy('Showcase: signals and strategy', overlay=true)
+// SMA cross strategy with shapes, alerts and trades.
+fast = ta.sma(close, 10)
+slow = ta.sma(close, 30)
+up = ta.crossover(fast, slow)
+down = ta.crossunder(fast, slow)
+if up
+    strategy.entry('L', strategy.long, 1)
+if down
+    strategy.entry('S', strategy.short, 1)
+plotshape(up, color=color.lime, location=location.belowbar, style=shape.triangleup, size=size.small)
+plotshape(down, color=color.red, location=location.abovebar, style=shape.triangledown, size=size.small)
+plotshape(close > open, color=color.aqua, location=location.belowbar, style=shape.diamond, size=size.auto)
+alertcondition(up, title='Fast crosses above slow')
+alertcondition(down, title='Fast crosses below slow')
+plot(fast, 'fast', color.blue)
+plot(slow, 'slow', color.orange)
