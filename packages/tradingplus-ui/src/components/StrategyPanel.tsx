@@ -1,140 +1,44 @@
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { TradeUi } from '../state/store'
 import type { Bar } from '@tradingplus/chart-engine'
 import { OptimizerPanel } from './OptimizerPanel'
-import { pnlColor } from './uniform'
-import { sideStats } from '../script/strategyStats'
-import type { ReportMeta, Side } from '../script/strategyStats'
+import { buildReport } from '../script/strategyStats'
+import type { ReportMeta } from '../script/strategyStats'
+import { f2, fp, fs } from '../trading/format'
+import { EquityDrawdown, PnlHistogram } from './strategyCharts'
+import {
+  Card,
+  Chip,
+  GREEN,
+  Kpi,
+  Kv,
+  RED,
+  Segmented,
+  StatTable,
+  TEXT,
+  fi,
+  fmtTime,
+  fq,
+  fx,
+  tfLabel
+} from './strategyParts'
+import type { RowDef } from './strategyParts'
 
 export type { ReportMeta }
 
-const GREEN = pnlColor(1)
-const RED = pnlColor(-1)
-const MUTED = 'var(--color-muted)'
-const TEXT = 'var(--color-fg)'
+type Tab = 'overview' | 'performance' | 'trades' | 'settings'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'performance', label: 'Performance' },
+  { id: 'trades', label: 'Trades' },
+  { id: 'settings', label: 'Settings' }
+]
 
-import { f2, fmtStamp, fp, fs } from '../trading/format'
-const fi = (n: number) => (Number.isFinite(n) ? String(Math.round(n)) : '—')
-const fq = (n: number) => String(Math.round(n * 100) / 100)
+type SideFilter = 'all' | 'long' | 'short'
+type TradeSort = 'time' | 'best' | 'worst'
+const PAGE = 200
 
-function fmtTime(sec: number | undefined): string {
-  if (sec === undefined || !Number.isFinite(sec)) return '—'
-  return fmtStamp(sec)
-}
-
-function tfLabel(tf: number): string {
-  if (tf % 86400 === 0) return tf / 86400 + ' day' + (tf / 86400 > 1 ? 's' : '')
-  if (tf % 3600 === 0) return tf / 3600 + ' hour' + (tf / 3600 > 1 ? 's' : '')
-  if (tf % 60 === 0) return tf / 60 + ' minute' + (tf / 60 > 1 ? 's' : '')
-  return tf + ' s'
-}
-
-interface RowDef {
-  label: string
-  get: (s: Side) => number
-  fmt: (n: number) => string
-  signed?: boolean
-  allOnly?: boolean
-}
-
-function StatTable({
-  rows,
-  all,
-  long,
-  short
-}: {
-  rows: RowDef[]
-  all: Side
-  long: Side
-  short: Side
-}) {
-  const cell = (r: RowDef, s: Side, dim?: boolean) => {
-    const v = r.get(s)
-    const color =
-      r.signed && Number.isFinite(v) && v !== 0 ? (v > 0 ? GREEN : RED) : dim ? MUTED : TEXT
-    return (
-      <span className="text-end" style={{ color }}>
-        {v === Infinity ? '∞' : Number.isFinite(v) ? r.fmt(v) : '—'}
-      </span>
-    )
-  }
-  return (
-    <div className="text-[11px]">
-      <div className="grid grid-cols-[1.6fr_1fr_1fr_1fr] gap-x-2 border-b border-border pb-1 text-[10px] uppercase text-muted">
-        <span />
-        <span className="text-end">All</span>
-        <span className="text-end">Long</span>
-        <span className="text-end">Short</span>
-      </div>
-      {rows.map((r) => (
-        <div
-          key={r.label}
-          className="grid grid-cols-[1.6fr_1fr_1fr_1fr] gap-x-2 border-b border-line2 py-1"
-        >
-          <span className="text-muted">{r.label}</span>
-          {cell(r, all)}
-          {r.allOnly ? <span /> : cell(r, long, true)}
-          {r.allOnly ? <span /> : cell(r, short, true)}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Kv({ k, v, color }: { k: string; v: ReactNode; color?: string }) {
-  return (
-    <div className="flex justify-between gap-3 py-0.5 text-[11px]">
-      <span className="shrink-0 text-muted">{k}</span>
-      <span className="text-end" style={{ color: color ?? TEXT }}>
-        {v}
-      </span>
-    </div>
-  )
-}
-
-function Section({
-  title,
-  children,
-  defaultOpen = true
-}: {
-  title: string
-  children: ReactNode
-  defaultOpen?: boolean
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  return (
-    <div className="mb-3 rounded-md border border-border p-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-1.5 text-start text-[10px] font-semibold uppercase tracking-wide text-muted hover:text-fg"
-      >
-        <span className="inline-block w-2 text-[9px]">{open ? '▼' : '▶'}</span>
-        {title}
-      </button>
-      {open && <div className="mt-1">{children}</div>}
-    </div>
-  )
-}
-
-const CW = 400
-const CH = 130
-const BH = 50
-
-function linePath(vals: number[], lo: number, hi: number): string {
-  const span = hi - lo || 1
-  return vals
-    .map((v, i) => {
-      const x = vals.length > 1 ? (i / (vals.length - 1)) * CW : 0
-      const y = CH - ((v - lo) / span) * CH
-      return (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1)
-    })
-    .join('')
-}
-
-/** Right-hand strategy report: one scrollable page (summary, equity, performance, analysis, risk, properties, trades, optimizer). */
+/** Right-hand strategy report: a result header, then tabs Overview (KPIs, equity with drawdown, long and short, P&L distribution), Performance, Trades and Settings (properties and optimizer). */
 export function StrategyPanel({
   bars,
   trades,
@@ -148,7 +52,11 @@ export function StrategyPanel({
   onFocusTrade: (t: TradeUi) => void
   onReplayTrade: (t: TradeUi) => void
 }) {
+  const [tab, setTab] = useState<Tab>('overview')
   const [pctMode, setPctMode] = useState(false)
+  const [sideFilter, setSideFilter] = useState<SideFilter>('all')
+  const [sort, setSort] = useState<TradeSort>('time')
+  const [limit, setLimit] = useState(PAGE)
 
   const capital = useMemo(() => {
     const d = meta.inputs.find((i) => i.group === 'Strategy' && /initial capital/i.test(i.name))
@@ -156,66 +64,17 @@ export function StrategyPanel({
     return Number.isFinite(v) && v > 0 ? v : 10000
   }, [meta])
 
-  const r = useMemo(() => {
-    const sorted = [...trades].sort((a, b) => a.exitBar - b.exitBar)
-    const all = sideStats(sorted)
-    const long = sideStats(sorted.filter((t) => t.dir > 0))
-    const short = sideStats(sorted.filter((t) => t.dir < 0))
-    let eq = 0
-    let peak = 0
-    let maxDd = 0
-    let maxDdPct = 0
-    const equity: number[] = [0]
-    const dd: number[] = [0]
-    for (const t of sorted) {
-      eq += t.pnl
-      peak = Math.max(peak, eq)
-      const d = peak - eq
-      maxDd = Math.max(maxDd, d)
-      maxDdPct = Math.max(maxDdPct, (d / (capital + peak)) * 100)
-      equity.push(eq)
-      dd.push(-d)
-    }
-    const n = sorted.length
-    const rets = sorted.map((t) => t.pnl / Math.max(1e-9, Math.abs(t.entryPrice * t.qty)))
-    const mean = n ? rets.reduce((a, x) => a + x, 0) / n : 0
-    const sd = n > 1 ? Math.sqrt(rets.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : 0
-    const dsd = n > 1 ? Math.sqrt(rets.reduce((a, x) => a + Math.min(0, x) ** 2, 0) / n) : 0
-    // Buy & hold: invest the initial capital at the first entry price, hold to the last bar.
-    let buyHold = NaN
-    if (n > 0 && bars.length > 0) {
-      const first = sorted.reduce((a, t) => (t.entryBar < a.entryBar ? t : a), sorted[0])
-      if (first.entryPrice > 0) {
-        buyHold = ((bars[bars.length - 1].close - first.entryPrice) / first.entryPrice) * capital
-      }
-    }
-    return {
-      sorted,
-      all,
-      long,
-      short,
-      equity,
-      dd,
-      maxDd,
-      maxDdPct,
-      sharpe: sd > 0 ? mean / sd : NaN,
-      sortino: dsd > 0 ? mean / dsd : NaN,
-      buyHold
-    }
-  }, [trades, capital, bars])
+  const r = useMemo(() => buildReport(trades, bars, capital), [trades, capital, bars])
 
   const barTimeOf = (i: number): number | undefined => bars[i]?.time
 
   const scale = pctMode ? 100 / capital : 1
   const eqVals = r.equity.map((v) => v * scale)
-  const lo = Math.min(...eqVals, 0)
-  const hi = Math.max(...eqVals, 0)
-  const zeroY = CH - ((0 - lo) / (hi - lo || 1)) * CH
-  const eqLine = linePath(eqVals, lo, hi)
-  const eqArea = eqLine ? `${eqLine}L${CW},${zeroY.toFixed(1)}L0,${zeroY.toFixed(1)}Z` : ''
+  const holdVals = r.hold.map((v) => v * scale)
+  const ddVals = r.dd.map((v) => v * scale)
   const pnlMax = Math.max(1e-9, ...r.sorted.map((t) => Math.abs(t.pnl)))
-  const last = eqVals[eqVals.length - 1] ?? 0
-  const up = last >= 0
+  const netColor = r.all.net >= 0 ? GREEN : RED
+  const winPct = Number.isFinite(r.all.winRate) ? r.all.winRate : 0
 
   const perf: RowDef[] = [
     { label: 'Net profit', get: (s) => s.net, fmt: fs, signed: true },
@@ -250,264 +109,358 @@ export function StrategyPanel({
   const showVal = (i: ReportMeta['inputs'][number]) =>
     i.kind === 'bool' ? (i.value === '1' || i.value === 'true' ? 'On' : 'Off') : i.value
 
+  const empty = (
+    <div className="rounded-xl border border-dashed border-border px-3 py-8 text-center text-xs text-muted">
+      <div className="mb-1 text-sm text-fg">No trades yet</div>
+      Add a strategy script to the chart (it must call strategy.entry and strategy.close or
+      strategy.exit). Capital, order size, commission and slippage are in the indicator's settings
+      (gear icon in the legend, group Strategy).
+    </div>
+  )
+
+  const shownTrades = useMemo(() => {
+    const list = r.sorted
+      .map((t, i) => ({ t, i }))
+      .filter(({ t }) => sideFilter === 'all' || (sideFilter === 'long' ? t.dir > 0 : t.dir < 0))
+    if (sort === 'best') list.sort((a, b) => b.t.pnl - a.t.pnl)
+    else if (sort === 'worst') list.sort((a, b) => a.t.pnl - b.t.pnl)
+    return list
+  }, [r, sideFilter, sort])
+
   return (
     <aside className="max-md:fixed max-md:inset-x-0 max-md:top-auto max-md:bottom-0 max-md:z-[var(--z-phone-panel)] max-md:h-[calc(55dvh+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)] max-md:w-full max-md:border-s-0 max-md:border-t flex w-96 shrink-0 flex-col border-s border-border bg-bg">
-      <div className="truncate border-b border-border px-3 py-2 text-xs font-semibold text-fg">
-        <span className="max-md:hidden">Strategy report · </span>
-        {meta.title}
-      </div>
-      <div className="scroll-area flex-1 overflow-auto p-2">
-        {!has && (
-          <p className="px-1 py-3 text-xs text-muted">
-            No trades yet. Add a strategy script to the chart (it must call strategy.entry and
-            strategy.close or strategy.exit). Capital, order size, commission and slippage are in
-            the indicator's settings (gear icon in the legend, group Strategy).
-          </p>
-        )}
-
+      <header className="border-b border-border px-3 pb-3.5 pt-3">
+        <div className="truncate text-xs font-semibold text-strong">{meta.title}</div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          <Chip>{meta.symbol}</Chip>
+          <Chip>{tfLabel(meta.timeframe)}</Chip>
+          <Chip>{bars.length} bars</Chip>
+        </div>
         {has && (
-          <>
-            <div className="mb-3 grid grid-cols-2 gap-2">
-              <div className="rounded-md border border-border p-2">
-                <div className="text-[10px] uppercase text-muted">Total P&amp;L</div>
-                <div
-                  className="text-base font-semibold"
-                  style={{ color: r.all.net >= 0 ? GREEN : RED }}
-                >
-                  {fs(r.all.net)}{' '}
-                  <span className="text-[11px]">{fs((r.all.net / capital) * 100)}%</span>
-                </div>
-              </div>
-              <div className="rounded-md border border-border p-2">
-                <div className="text-[10px] uppercase text-muted">Max drawdown</div>
-                <div className="text-base font-semibold text-fg">
-                  {f2(r.maxDd)} <span className="text-[11px]">{f2(r.maxDdPct)}%</span>
-                </div>
-              </div>
-              <div className="rounded-md border border-border p-2">
-                <div className="text-[10px] uppercase text-muted">Profitable trades</div>
-                <div className="text-base font-semibold text-fg">
-                  {fp(r.all.winRate)}{' '}
-                  <span className="text-[11px]">
-                    {r.all.wins}/{r.all.n}
-                  </span>
-                </div>
-              </div>
-              <div className="rounded-md border border-border p-2">
-                <div className="text-[10px] uppercase text-muted">Profit factor</div>
-                <div className="text-base font-semibold text-fg">
-                  {r.all.pf === Infinity ? '∞' : f2(r.all.pf)}
-                </div>
-              </div>
+          <div className="mt-2.5">
+            <div className="flex items-baseline gap-2">
+              <span
+                className="text-2xl font-semibold leading-none tabular-nums"
+                style={{ color: netColor }}
+              >
+                {fs(r.all.net)}
+              </span>
+              <span
+                className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
+                style={{
+                  color: netColor,
+                  background: 'color-mix(in srgb, ' + netColor + ' 16%, transparent)'
+                }}
+              >
+                {fp((r.all.net / capital) * 100)}
+              </span>
             </div>
+            <div className="mt-1 text-[10px] text-muted">
+              {r.all.n} trades · {fp(r.all.winRate)} win · PF {fx(r.all.pf)} ·{' '}
+              {fmtTime(bars[0]?.time)} — {fmtTime(bars[bars.length - 1]?.time)}
+            </div>
+          </div>
+        )}
+        <nav
+          className="mt-3 flex gap-0.5 rounded-lg bg-raised p-1"
+          role="tablist"
+          aria-label="Strategy report sections"
+        >
+          {TABS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === x.id}
+              onClick={() => setTab(x.id)}
+              className={
+                'flex-1 rounded-md px-1 py-1.5 text-[11px] transition-colors ' +
+                (tab === x.id
+                  ? 'bg-bg font-semibold text-strong shadow-sm'
+                  : 'text-muted hover:text-fg')
+              }
+            >
+              {x.label}
+              {x.id === 'trades' && has ? ' ' + r.all.n : ''}
+            </button>
+          ))}
+        </nav>
+      </header>
 
-            <Section title="Equity chart">
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-[10px] uppercase text-muted">Cumulative P&amp;L</span>
-                <div className="flex overflow-hidden rounded-md border border-border text-[10px]">
-                  {[false, true].map((m) => (
-                    <button
-                      key={String(m)}
-                      type="button"
-                      onClick={() => setPctMode(m)}
-                      className={
-                        'px-2 py-0.5 ' +
-                        (pctMode === m ? 'bg-fg text-bg' : 'text-muted hover:text-strong')
-                      }
-                    >
-                      {m ? 'Percent' : 'Regular'}
-                    </button>
-                  ))}
+      <div className="scroll-area flex-1 overflow-auto p-3">
+        {tab === 'overview' && (
+          <>
+            {!has && empty}
+            {has && (
+              <>
+                <div className="mb-3 grid grid-cols-3 gap-2">
+                  <Kpi
+                    label="Max drawdown"
+                    value={'-' + f2(r.maxDd)}
+                    sub={f2(r.maxDdPct) + '%'}
+                    color={r.maxDd > 0 ? RED : TEXT}
+                  />
+                  <Kpi label="Profit factor" value={fx(r.all.pf)} />
+                  <Kpi
+                    label="Win rate"
+                    value={fp(r.all.winRate)}
+                    sub={r.all.wins + ' / ' + r.all.n}
+                  />
+                  <Kpi label="Sharpe" value={fx(r.sharpe)} sub="per trade" />
+                  <Kpi
+                    label="Avg trade"
+                    value={fs(r.all.avg)}
+                    color={r.all.avg >= 0 ? GREEN : RED}
+                  />
+                  <Kpi label="Avg bars held" value={fx(r.all.avgBars)} />
                 </div>
-              </div>
-              <div className="relative">
-                <svg
-                  className="h-36 w-full rounded-md border border-border"
-                  viewBox={`0 0 ${CW} ${CH}`}
-                  preserveAspectRatio="none"
-                  aria-label="Cumulative P&L"
-                >
-                  <line
-                    x1="0"
-                    x2={CW}
-                    y1={zeroY}
-                    y2={zeroY}
-                    stroke="var(--color-border2)"
-                    strokeDasharray="4 4"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                  <path d={eqArea} fill={up ? GREEN : RED} fillOpacity="0.12" />
-                  <path
-                    d={eqLine}
-                    fill="none"
-                    stroke={up ? GREEN : RED}
-                    strokeWidth="1.5"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-                <span className="absolute left-1 top-0.5 text-[9px] text-muted">
-                  {f2(hi)}
-                  {pctMode ? '%' : ''}
-                </span>
-                <span className="absolute bottom-0.5 left-1 text-[9px] text-muted">
-                  {f2(lo)}
-                  {pctMode ? '%' : ''}
-                </span>
-                <span
-                  className="absolute end-1 top-0.5 rounded-md px-1 text-[10px] font-semibold text-strong"
-                  style={{ background: up ? GREEN : RED }}
-                >
-                  {f2(last)}
-                  {pctMode ? '%' : ''}
-                </span>
-              </div>
-              <div className="mt-2 text-[10px] uppercase text-muted">P&amp;L per trade</div>
-              <svg
-                className="h-14 w-full rounded-md border border-border"
-                viewBox={`0 0 ${CW} ${BH}`}
-                preserveAspectRatio="none"
-                aria-label="P&L per trade"
-              >
-                <line
-                  x1="0"
-                  x2={CW}
-                  y1={BH / 2}
-                  y2={BH / 2}
-                  stroke="var(--color-border2)"
-                  vectorEffect="non-scaling-stroke"
-                />
-                {r.sorted.map((t, i) => {
-                  const w = CW / r.sorted.length
-                  const h = (Math.abs(t.pnl) / pnlMax) * (BH / 2 - 1)
-                  return (
-                    <rect
-                      key={i}
-                      x={i * w + w * 0.1}
-                      width={Math.max(0.5, w * 0.8)}
-                      y={t.pnl >= 0 ? BH / 2 - h : BH / 2}
-                      height={Math.max(0.5, h)}
-                      fill={t.pnl >= 0 ? GREEN : RED}
+
+                <Card
+                  title="Equity and drawdown"
+                  right={
+                    <Segmented
+                      options={[
+                        { id: 'abs', label: 'Regular' },
+                        { id: 'pct', label: 'Percent' }
+                      ]}
+                      value={pctMode ? 'pct' : 'abs'}
+                      onChange={(v) => setPctMode(v === 'pct')}
                     />
-                  )
-                })}
-              </svg>
-              <div className="mt-2 text-[10px] uppercase text-muted">Drawdown</div>
-              <svg
-                className="h-12 w-full rounded-md border border-border"
-                viewBox={`0 0 ${CW} ${CH}`}
-                preserveAspectRatio="none"
-                aria-label="Drawdown"
-              >
-                <path
-                  d={linePath(r.dd, Math.min(...r.dd, 0), 0)}
-                  fill="none"
-                  stroke={RED}
-                  strokeWidth="1.5"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-            </Section>
+                  }
+                >
+                  <EquityDrawdown eq={eqVals} hold={holdVals} dd={ddVals} pct={pctMode} />
+                </Card>
 
-            <Section title="Performance">
-              <StatTable rows={perf} all={r.all} long={r.long} short={r.short} />
-            </Section>
+                <Card title="Long vs short">
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        ['Long', r.long],
+                        ['Short', r.short]
+                      ] as const
+                    ).map(([name, s]) => (
+                      <div key={name} className="rounded-lg bg-bg px-2.5 py-2">
+                        <div className="text-[10px] uppercase tracking-wider text-muted">
+                          {name}
+                        </div>
+                        <div
+                          className="text-sm font-semibold tabular-nums"
+                          style={{ color: s.n ? (s.net >= 0 ? GREEN : RED) : TEXT }}
+                        >
+                          {s.n ? fs(s.net) : '—'}
+                        </div>
+                        <div className="text-[10px] text-muted">
+                          {s.n} trades{s.n ? ' · ' + fp(s.winRate) : ''}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex h-2 overflow-hidden rounded-full bg-border">
+                    <div style={{ width: winPct + '%', background: GREEN }} />
+                    <div style={{ width: 100 - winPct + '%', background: RED }} />
+                  </div>
+                  <div className="mt-1.5 flex justify-between text-[10px] text-muted">
+                    <span style={{ color: GREEN }}>
+                      {r.all.wins} wins · avg {fs(r.all.avgWin)}
+                    </span>
+                    <span style={{ color: RED }}>
+                      {r.all.losses} losses · avg {fs(r.all.avgLoss)}
+                    </span>
+                  </div>
+                </Card>
 
-            <Section title="Trades analysis">
-              <StatTable rows={analysis} all={r.all} long={r.long} short={r.short} />
-            </Section>
-
-            <Section title="Risk-adjusted performance">
-              <Kv k="Sharpe ratio (per trade)" v={f2(r.sharpe)} />
-              <Kv k="Sortino ratio (per trade)" v={f2(r.sortino)} />
-              <Kv k="Max drawdown" v={'-' + f2(r.maxDd)} color={RED} />
-              <Kv k="Max drawdown %" v={f2(r.maxDdPct) + '%'} color={RED} />
-              <Kv k="Net profit / max drawdown" v={r.maxDd > 0 ? f2(r.all.net / r.maxDd) : '—'} />
-              <Kv k="Expectancy (avg P&L)" v={fs(r.all.avg)} color={r.all.avg >= 0 ? GREEN : RED} />
-              <Kv k="Return on initial capital" v={fp((r.all.net / capital) * 100)} />
-            </Section>
+                <Card title="P&L distribution">
+                  <PnlHistogram buckets={r.buckets} />
+                </Card>
+              </>
+            )}
           </>
         )}
 
-        <Section title="Properties">
-          <Kv
-            k="Trading range"
-            v={fmtTime(bars[0]?.time) + ' — ' + fmtTime(bars[bars.length - 1]?.time)}
-          />
-          <Kv k="Symbol" v={meta.symbol} />
-          <Kv k="Timeframe" v={tfLabel(meta.timeframe)} />
-          <Kv k="Bars loaded" v={bars.length} />
-          {stratProps.length > 0 && (
-            <div className="mt-1 border-t border-line2 pt-1">
-              {stratProps.map((i) => (
-                <Kv key={i.name} k={i.name} v={showVal(i)} />
-              ))}
-            </div>
-          )}
-          {stratInputs.length > 0 && (
-            <div className="mt-1 border-t border-line2 pt-1">
-              {stratInputs.map((i) => (
-                <Kv key={i.name} k={i.name} v={showVal(i)} />
-              ))}
-            </div>
-          )}
-        </Section>
-
-        {has && (
-          <Section title={'Trades (' + r.all.n + ')'}>
-            <div className="flex flex-col">
-              {r.sorted.map((t, i) => (
-                <div
-                  key={i}
-                  title="Click to jump to this trade"
-                  onClick={() => onFocusTrade(t)}
-                  className="cursor-pointer border-b border-line2 px-1 py-1.5 text-[11px] hover:bg-hover2"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted">#{i + 1}</span>
-                    <span style={{ color: t.dir > 0 ? GREEN : RED }}>
-                      {t.dir > 0 ? 'Long' : 'Short'}
-                    </span>
-                    <span className="truncate text-fg">{t.id}</span>
-                    <span
-                      className="ms-auto font-semibold"
-                      style={{ color: t.pnl >= 0 ? GREEN : RED }}
-                    >
-                      {fs(t.pnl)}
-                    </span>
-                    <button
-                      type="button"
-                      title="Replay this trade from just before entry (paused)"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onReplayTrade(t)
-                      }}
-                      className="rounded-md border border-border px-1.5 text-[10px] text-fg hover:bg-accent"
-                    >
-                      Replay
-                    </button>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-[10px] text-muted">
-                    <span>
-                      {fmtTime(barTimeOf(t.entryBar))} → {fmtTime(barTimeOf(t.exitBar))}
-                    </span>
-                    <span>
-                      {f2(t.entryPrice)} → {f2(t.exitPrice)}
-                    </span>
-                    <span>Qty {fq(t.qty)}</span>
-                    <span>
-                      {fp((t.pnl / Math.max(1e-9, Math.abs(t.entryPrice * t.qty))) * 100)}
-                    </span>
-                    {(t.fee ?? 0) > 0 && <span>Fee {f2(t.fee ?? 0)}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Section>
+        {tab === 'performance' && (
+          <>
+            {!has && empty}
+            {has && (
+              <>
+                <Card title="Performance">
+                  <StatTable rows={perf} all={r.all} long={r.long} short={r.short} />
+                </Card>
+                <Card title="Trades analysis">
+                  <StatTable rows={analysis} all={r.all} long={r.long} short={r.short} />
+                </Card>
+                <Card title="Risk-adjusted">
+                  <Kv k="Sharpe ratio (per trade)" v={fx(r.sharpe)} />
+                  <Kv k="Sortino ratio (per trade)" v={fx(r.sortino)} />
+                  <Kv k="Max drawdown" v={'-' + f2(r.maxDd)} color={RED} />
+                  <Kv k="Max drawdown %" v={f2(r.maxDdPct) + '%'} color={RED} />
+                  <Kv
+                    k="Net profit / max drawdown"
+                    v={r.maxDd > 0 ? f2(r.all.net / r.maxDd) : '—'}
+                  />
+                  <Kv
+                    k="Expectancy (avg P&L)"
+                    v={fs(r.all.avg)}
+                    color={r.all.avg >= 0 ? GREEN : RED}
+                  />
+                  <Kv k="Return on initial capital" v={fp((r.all.net / capital) * 100)} />
+                </Card>
+              </>
+            )}
+          </>
         )}
 
-        <Section title="Optimizer" defaultOpen={false}>
-          <OptimizerPanel bars={bars} />
-        </Section>
+        {tab === 'trades' && (
+          <>
+            {!has && empty}
+            {has && (
+              <>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <Segmented
+                    options={[
+                      { id: 'all', label: 'All' },
+                      { id: 'long', label: 'Long' },
+                      { id: 'short', label: 'Short' }
+                    ]}
+                    value={sideFilter}
+                    onChange={(v) => {
+                      setSideFilter(v)
+                      setLimit(PAGE)
+                    }}
+                  />
+                  <Segmented
+                    options={[
+                      { id: 'time', label: 'Latest' },
+                      { id: 'best', label: 'Best' },
+                      { id: 'worst', label: 'Worst' }
+                    ]}
+                    value={sort}
+                    onChange={(v) => {
+                      setSort(v)
+                      setLimit(PAGE)
+                    }}
+                  />
+                </div>
+                <div className="mb-1.5 text-[10px] text-muted">{shownTrades.length} trades</div>
+                <div className="flex flex-col gap-1.5">
+                  {shownTrades.slice(0, limit).map(({ t, i }) => {
+                    const c = t.pnl >= 0 ? GREEN : RED
+                    const sideColor = t.dir > 0 ? GREEN : RED
+                    return (
+                      <div
+                        key={i}
+                        role="button"
+                        tabIndex={0}
+                        title="Click to jump to this trade"
+                        onClick={() => onFocusTrade(t)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') onFocusTrade(t)
+                        }}
+                        className="flex cursor-pointer overflow-hidden rounded-lg border border-border bg-raised/30 text-[11px] transition-colors hover:bg-hover2"
+                      >
+                        <span className="w-1 shrink-0" style={{ background: c }} />
+                        <div className="min-w-0 flex-1 px-2.5 py-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted">#{i + 1}</span>
+                            <span
+                              className="rounded px-1.5 py-px text-[10px] font-semibold"
+                              style={{
+                                color: sideColor,
+                                background: 'color-mix(in srgb, ' + sideColor + ' 18%, transparent)'
+                              }}
+                            >
+                              {t.dir > 0 ? 'LONG' : 'SHORT'}
+                            </span>
+                            <span className="truncate text-fg">{t.id}</span>
+                            <span
+                              className="ms-auto font-semibold tabular-nums"
+                              style={{ color: c }}
+                            >
+                              {fs(t.pnl)}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-border">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: (Math.abs(t.pnl) / pnlMax) * 100 + '%',
+                                background: c
+                              }}
+                            />
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-muted">
+                            <span>
+                              {fmtTime(barTimeOf(t.entryBar))} → {fmtTime(barTimeOf(t.exitBar))}
+                            </span>
+                            <span>
+                              {f2(t.entryPrice)} → {f2(t.exitPrice)}
+                            </span>
+                            <span>Qty {fq(t.qty)}</span>
+                            <span style={{ color: c }}>
+                              {fp((t.pnl / Math.max(1e-9, Math.abs(t.entryPrice * t.qty))) * 100)}
+                            </span>
+                            {(t.fee ?? 0) > 0 && <span>Fee {f2(t.fee ?? 0)}</span>}
+                            <button
+                              type="button"
+                              title="Replay this trade from just before entry (paused)"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onReplayTrade(t)
+                              }}
+                              className="ms-auto rounded-md border border-border px-2 py-0.5 text-[10px] text-fg hover:bg-accent"
+                            >
+                              Replay
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                {shownTrades.length > limit && (
+                  <button
+                    type="button"
+                    onClick={() => setLimit((n) => n + PAGE)}
+                    className="mt-2 w-full rounded-lg border border-border py-1.5 text-[11px] text-fg hover:bg-hover2"
+                  >
+                    Show {Math.min(PAGE, shownTrades.length - limit)} more
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {tab === 'settings' && (
+          <>
+            <Card title="Properties">
+              <Kv
+                k="Trading range"
+                v={fmtTime(bars[0]?.time) + ' — ' + fmtTime(bars[bars.length - 1]?.time)}
+              />
+              <Kv k="Symbol" v={meta.symbol} />
+              <Kv k="Timeframe" v={tfLabel(meta.timeframe)} />
+              <Kv k="Bars loaded" v={bars.length} />
+              <Kv k="Initial capital" v={f2(capital)} />
+            </Card>
+            {stratProps.length > 0 && (
+              <Card title="Strategy settings">
+                {stratProps.map((i) => (
+                  <Kv key={i.name} k={i.name} v={showVal(i)} />
+                ))}
+              </Card>
+            )}
+            {stratInputs.length > 0 && (
+              <Card title="Inputs">
+                {stratInputs.map((i) => (
+                  <Kv key={i.name} k={i.name} v={showVal(i)} />
+                ))}
+              </Card>
+            )}
+            <Card title="Optimizer">
+              <OptimizerPanel bars={bars} />
+            </Card>
+          </>
+        )}
       </div>
     </aside>
   )

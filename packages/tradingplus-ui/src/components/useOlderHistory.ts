@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { Bar, Viewport } from '@tradingplus/chart-engine'
-import { archived, savedOlder } from '../bars/barRepo'
+import { archived, savedOlder, storedBefore } from '../bars/barRepo'
 import type { Remote } from '../bars/barRepo'
 import { LATEST_BARS, loadOlder, nativeStep } from '../bars/remoteData'
 import { timeShiftDelta } from '../chart/viewportMath'
 import { useViewportSelector } from '../chart/viewportStore'
 import { HISTORY_CHUNK_MAX_BASE } from './useDatasets'
+import { useHasStrategy } from './useStrategyScope'
 
 export const HISTORY_MAX_BARS = 400000
 
@@ -41,6 +42,7 @@ export function useOlderHistory(d: Deps) {
   const { setOlderTick, setEndOpenKey, baseRef, barsRef, rawBarsRef, remoteRef, pendingRef } = d
   const { loadingOlderRef, initKeyRef, viewportRef, pendingLastShiftRef, scrollShiftRef } = d
   const { endShownRef } = d
+  const strategyScope = useHasStrategy()
   // Booleans from the viewport store: the caller re-renders only when the view crosses the oldest candle, not per pan step.
   const nearStart = useViewportSelector(
     (vp) => !!vp && baseBars.length > 0 && vp.left < baseBars[0].time + (vp.right - vp.left)
@@ -175,6 +177,31 @@ export function useOlderHistory(d: Deps) {
         if (grew) setOlderTick((t) => t + 1)
       })
   }, [nearStart, baseBars, bars.length, timeframe, olderTick])
+
+  // A strategy is checked on everything stored for the symbol: load all older stored candles at once (store only, no API).
+  useEffect(() => {
+    const rem = remoteRef.current
+    if (!strategyScope || !rem || loadingOlderRef.current || baseBars.length === 0) return
+    if (pendingRef.current || rem.step !== nativeStep(rem.id, timeframe)) return
+    if (initKeyRef.current === null || baseBars.length >= HISTORY_MAX_BARS) return
+    const first = rawBarsRef.current[0]?.time
+    if (first === undefined) return
+    loadingOlderRef.current = true
+    let grew = false
+    void storedBefore(rem, first)
+      .then((older) => {
+        if (remoteRef.current !== rem || rawBarsRef.current[0]?.time !== first) return
+        const room = HISTORY_MAX_BARS - rawBarsRef.current.length
+        if (older.length === 0 || room <= 0) return
+        prependOlder(older.slice(-room))
+        grew = true
+      })
+      .catch(() => {})
+      .finally(() => {
+        loadingOlderRef.current = false
+        if (grew) setOlderTick((t) => t + 1)
+      })
+  }, [strategyScope, baseBars, timeframe, olderTick])
 
   // Tell the user once per symbol and step when the view reaches the oldest candle that can be loaded.
   useEffect(() => {

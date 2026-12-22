@@ -121,6 +121,20 @@ export function fullHistory(remote: Remote) {
   return loadDataset(remote.key)
 }
 
+/** Every stored bar before `first`, read from the store only (no API call): a strategy is checked on all stored history. */
+export async function storedBefore(remote: Remote, first: number): Promise<Bar[]> {
+  const cur = cursors.get(remote.key)
+  if (!cur || cur.start <= 0) return []
+  const w = await loadDatasetBefore(remote.key, cur.start, cur.start)
+  // an unreadable store is not an empty one: reject, so the caller retries later
+  if (!w) {
+    if (!(await stored(remote.key))) return []
+    throw new Error('stored history unreadable')
+  }
+  cur.start = w.start
+  return w.bars.filter((b) => b.time < first)
+}
+
 /** The live stream of a chart, or null. Closed candles are saved before the caller sees the next one. */
 export function liveFeed(remote: Remote) {
   const stream = market.stream(remote.id, remote.step)
