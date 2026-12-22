@@ -16,6 +16,7 @@ import { ORDER_TZ } from '../../orders'
 import type { Order } from '../../orders'
 import { openLotsOf, tradesOf } from '../../positions'
 import { ordersChanged, shared } from '../../shared'
+import { modifyNavia } from './modify'
 import type { AccountData, OpenItem, OrderEvent, OrdersView, PendingItem } from '../../accountTypes'
 
 // what each tab needs from the API
@@ -43,6 +44,7 @@ interface RawOrder {
   cl_ord_id?: string
   // running number of the activity row
   OrderId?: number
+  prd?: string
   trgprc?: number
   blprc?: number
   bpprc?: number
@@ -324,6 +326,7 @@ export function useNaviaData(): AccountData {
       price: o.prc || o.trgprc || null,
       ltp: null,
       detail: [o.prctyp, 'Pending'].filter(Boolean).join(' · '),
+      modify: (v: number) => modifyNavia(o, v),
       cancel: async () => {
         const a = naviaAccount()
         if (!a) throw new Error('Navia not logged in')

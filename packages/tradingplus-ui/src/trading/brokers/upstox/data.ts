@@ -13,7 +13,7 @@ import { liveBalance, rowsOf, useBrokerSource } from '../../brokerLayer'
 import type { BrokerSource } from '../../brokerLayer'
 import { shared } from '../../shared'
 import { placeLive } from '../../trading'
-import { cancelLive } from './orders'
+import { cancelLive, modifyUpstox } from './orders'
 import { firePriceToast } from '../../../alerts/toastEvents'
 import type { LiveRow } from '../registry'
 import { EPS, bySym } from '../../accountTypes'
@@ -47,6 +47,8 @@ interface Raw {
   product?: string
   status?: string
   rules?: Array<{ strategy: string; trigger_price: number; status?: string }>
+  order_type?: string
+  validity?: string
 }
 
 interface Reply {
@@ -211,6 +213,10 @@ export function useUpstoxData(): AccountData {
         price: o.price || o.trigger_price || null,
         ltp: null,
         detail: o.status ?? '',
+        modify: /^(LIMIT|SL|SL-M)$/i.test(o.order_type ?? '')
+          ? (v: number) =>
+              modifyUpstox(o.order_id!, o.order_type!, o.validity, o.price, o.quantity, v)
+          : undefined,
         cancel: () => cancel({ id: o.order_id!, kind: 'order', text: liveName(o) })
       })),
     ...snap.gtt

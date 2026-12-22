@@ -4,7 +4,14 @@ import { formatPrice } from '@tradingplus/chart-engine'
 import type { Viewport } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
 import { isIndianSym } from '../trading/brokers/registry'
-import { exitsAllowed, placeLive, placePaper, useTrading, usePrice } from '../trading/trading'
+import {
+  exitsAllowed,
+  placeLive,
+  placePaper,
+  snapPrice,
+  useTrading,
+  usePrice
+} from '../trading/trading'
 import { AccountScope, useAccount, useActiveKind, useAdapter } from '../trading/tradingLayer'
 import type { OpenItem, PendingItem } from '../trading/accountTypes'
 import { firePriceToast } from '../alerts/toastEvents'
@@ -301,6 +308,24 @@ function TradeLinesView({
         label:
           (side === 'BUY' ? 'Buy ' : 'Sell ') + (o.detail.split(' · ')[0] || 'order').toLowerCase(),
         price: o.price!,
+        move: o.modify
+          ? (v) => {
+              const to = snapPrice(symbol, v)
+              setAsk({
+                title: 'Modify order',
+                message: 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
+                label: 'Modify order',
+                run: () => {
+                  void Promise.resolve(o.modify!(to)).catch((e: unknown) =>
+                    firePriceToast(
+                      'Modify failed · ' + (e instanceof Error ? e.message : 'failed'),
+                      symbol
+                    )
+                  )
+                }
+              })
+            }
+          : undefined,
         color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
         noLevels: true,
         remove: () =>

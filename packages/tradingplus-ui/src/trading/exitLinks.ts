@@ -1,9 +1,15 @@
 // Emulated stop loss and target for brokers whose orders carry none (adapter exits=false: most Indian brokers, no hedging).
-// The entry goes out as a plain order. This watcher reads the position; once the entry filled it sends the opposite orders
-// (target = LIMIT, stop loss = STOP), and once one of them filled it cancels the other (OCO). Rules:
+// The entry goes out as a plain order. No API is polled: the live price stream of the symbol is watched, and the broker is
+// asked only when the price reaches a level that matters:
+// - entry not filled yet: when the price reaches the entry level (a market entry: on the first tick);
+// - exits armed: when the price reaches the stop loss or the target.
+// Then the position is read; after the entry filled the opposite orders (target = LIMIT, stop loss = STOP) are sent, and once
+// the position is flat the survivor is cancelled (OCO). While the price stays at a level and the read found nothing new,
+// it is read again at most every RETRY_MS. Rules:
 // - every order is sent once and never retried; a failed exit is reported loudly instead;
 // - the watcher lives in this app: while it is closed, nothing watches (the exit orders already at the broker stay there);
 // - a link caught mid-send after a reload is dropped, because what reached the broker is unknown.
+import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
 import { firePriceToast } from '../alerts/toastEvents'
 import { getBrokerModule } from './brokers/registry'
@@ -19,6 +25,9 @@ interface Link {
   product: Ticket['product']
   sl?: number
   tp?: number
+  // entry order kind and level (none level = market)
+  entryType?: Ticket['type']
+  entryPrice?: number
   // net quantity of the instrument before the entry was sent
   base: number
   phase: 'entry' | 'arming' | 'armed'
@@ -30,15 +39,18 @@ interface Link {
 }
 
 const KEY = 'exitLinks'
-const TICK_MS = 4000
 // day orders: a link older than this belongs to an expired session
 const LIFE_MS = 20 * 3600 * 1000
+// the least time between two reads for one link while its price level stays reached
+const RETRY_MS = 5000
 const EPS = 1e-6
 
 let links: Link[] = []
 let loading: Promise<void> | undefined
-let timer: ReturnType<typeof setInterval> | null = null
 let busy = false
+// open price streams, one per link
+const feeds = new Map<string, () => void>()
+const readAt = new Map<string, number>()
 
 const save = (): void => void saveKv(KEY, links)
 const held = (l: Link, net: number): number => (l.side === 'BUY' ? net - l.base : l.base - net)
@@ -68,15 +80,58 @@ export function resumeExitLinks(): Promise<void> {
   return loading
 }
 
-function start(): void {
-  if (timer || links.length === 0) return
-  timer = setInterval(() => void tickExitLinks(), TICK_MS)
+// true when the price has reached a level the broker has to be asked about
+function reached(l: Link, p: number): boolean {
+  const long = l.side === 'BUY'
+  if (l.phase === 'entry') {
+    if (l.entryPrice === undefined || l.entryType === 'MARKET') return true
+    // a buy limit or a sell stop waits below the market; a buy stop or a sell limit above it
+    const below = (l.entryType === 'LIMIT') === long
+    return below ? p <= l.entryPrice : p >= l.entryPrice
+  }
+  if (l.phase !== 'armed') return false
+  const hit = (level: number | undefined, against: boolean): boolean =>
+    level !== undefined && (against === long ? p <= level : p >= level)
+  return hit(l.sl, true) || hit(l.tp, false)
 }
 
-/** Stops the watcher (tests, and when no link is left). */
+function onTick(l: Link, p: number): void {
+  if (!(p > 0) || !reached(l, p)) return
+  const now = Date.now()
+  if (now - (readAt.get(l.id) ?? 0) < RETRY_MS) return
+  readAt.set(l.id, now)
+  void settle([l])
+}
+
+function watch(l: Link): void {
+  if (feeds.has(l.id)) return
+  const s = market.stream(l.sym, 60)
+  if (!s) {
+    firePriceToast('No live price for this symbol: stop loss / target cannot be watched', l.sym)
+    return
+  }
+  feeds.set(
+    l.id,
+    s.open(
+      (u) => onTick(l, 'bar' in u ? u.bar.close : u.price),
+      () => undefined
+    )
+  )
+}
+
+function unwatch(id: string): void {
+  feeds.get(id)?.()
+  feeds.delete(id)
+  readAt.delete(id)
+}
+
+function start(): void {
+  for (const l of links) watch(l)
+}
+
+/** Stops every watch (tests, and when no link is left). */
 export function haltExitLinks(): void {
-  if (timer) clearInterval(timer)
-  timer = null
+  for (const id of [...feeds.keys()]) unwatch(id)
 }
 
 async function arm(l: Link, m: EmulatedExits): Promise<void> {
@@ -142,27 +197,31 @@ async function step(l: Link): Promise<boolean> {
   return false
 }
 
-/** One round over every link. */
-export async function tickExitLinks(): Promise<void> {
+async function settle(list: Link[]): Promise<void> {
   if (busy) return
   busy = true
   try {
     const gone = new Set<string>()
-    for (const l of [...links]) {
+    for (const l of list) {
       try {
         if (!(await step(l))) gone.add(l.id)
       } catch {
-        // the broker could not be asked this round
+        // the broker could not be asked this time
       }
     }
     if (gone.size) {
+      for (const id of gone) unwatch(id)
       links = links.filter((l) => !gone.has(l.id))
       save()
     }
-    if (links.length === 0) haltExitLinks()
   } finally {
     busy = false
   }
+}
+
+/** Reads every link now, whatever the price is (tests). The app itself only reads when the price reaches a level. */
+export async function tickExitLinks(): Promise<void> {
+  await settle([...links])
 }
 
 /** Sends the entry as a plain order and keeps its stop loss / target to send after the fill. */
@@ -183,7 +242,7 @@ export async function placeWithExits(m: BrokerModule, t: Ticket, ltp: number): P
     )
   // a rejected entry throws here and leaves no link behind
   await em.send({ ...t, sl: undefined, tp: undefined }, ltp)
-  links.push({
+  const link: Link = {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     broker: m.id,
     sym: t.sym,
@@ -192,12 +251,15 @@ export async function placeWithExits(m: BrokerModule, t: Ticket, ltp: number): P
     product: t.product,
     sl: t.sl,
     tp: t.tp,
+    entryType: t.type,
+    entryPrice: t.type === 'MARKET' ? undefined : t.price,
     base,
     phase: 'entry',
     made: Date.now()
-  })
+  }
+  links.push(link)
   save()
-  start()
+  watch(link)
   firePriceToast(
     'Stop loss / target are sent after the entry fills, by this app: keep it open',
     t.sym

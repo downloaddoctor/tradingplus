@@ -1,4 +1,4 @@
-import { upstoxCall, upstoxPlaceOrder } from '@tradingplus/data-adapters'
+import { upstoxCall, upstoxModifyOrder, upstoxPlaceOrder } from '@tradingplus/data-adapters'
 import { ordersChanged } from '../../shared'
 import type { Ticket } from '../../trading'
 import type { BrokerMargin, LiveRow } from '../registry'
@@ -192,6 +192,29 @@ export async function liveRows(key?: string): Promise<LiveRow[]> {
           g.rules!.map((r) => r.strategy + ' ' + r.trigger_price).join(', ')
       }))
   ]
+}
+
+/** Moves a waiting Upstox order to a new price (limit price, or trigger price of a stop order). */
+export async function modifyUpstox(
+  id: string,
+  type: string,
+  validity: string | undefined,
+  oldPrice: number | undefined,
+  qty: number,
+  v: number
+): Promise<void> {
+  const t = type.toUpperCase()
+  if (t !== 'LIMIT' && t !== 'SL' && t !== 'SL-M')
+    throw new Error('This order has no price to change')
+  await upstoxModifyOrder({
+    order_id: id,
+    order_type: t,
+    validity: validity === 'IOC' ? 'IOC' : 'DAY',
+    price: t === 'LIMIT' ? v : t === 'SL' ? oldPrice || v : 0,
+    trigger_price: t === 'LIMIT' ? 0 : v,
+    quantity: qty
+  })
+  ordersChanged()
 }
 
 export async function cancelLive(row: LiveRow): Promise<void> {

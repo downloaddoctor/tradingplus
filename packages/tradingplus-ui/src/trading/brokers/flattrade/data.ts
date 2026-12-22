@@ -17,6 +17,7 @@ import { ORDER_TZ } from '../../orders'
 import type { Order } from '../../orders'
 import { openLotsOf, tradesOf } from '../../positions'
 import { ordersChanged, shared } from '../../shared'
+import { modifyFlattrade } from './modify'
 
 // Flattrade live account (data-adapters brokers/flattrade). Every reply value is a string.
 type Row = Record<string, string>
@@ -162,6 +163,7 @@ export function useFlattradeData(): AccountData {
       ...describe(o),
       ltp: null,
       detail: [o.prctyp, 'Pending'].filter(Boolean).join(' · '),
+      modify: (v: number) => modifyFlattrade(o, v),
       cancel: async () => {
         try {
           await flattradeCancelOrder(o.norenordno)

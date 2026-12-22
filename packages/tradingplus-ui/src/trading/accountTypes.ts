@@ -42,6 +42,8 @@ export interface PendingItem {
   // activity history of the order, oldest first
   log?: OrderEvent[]
   cancel: () => Promise<void> | void
+  // moves the waiting order to this price; only for brokers that can modify (the chart drag uses it)
+  modify?: (price: number) => Promise<void>
 }
 
 export interface ClosedItem {
