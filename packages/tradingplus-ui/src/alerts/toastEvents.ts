@@ -5,7 +5,23 @@ export type OrderKind = 'placed' | 'modified' | 'cancelled' | 'executed'
 
 export const PRICE_EVENT = 'tradingplus:price-alert'
 
-export interface PriceToast {
+/** One changed field of a modified order: the card shows 'label  from → to'. */
+export interface ToastChange {
+  label: string
+  from?: number
+  to?: number
+}
+
+/** Structured part of an order toast: the card shows it instead of the plain title line. */
+export interface ToastExtra {
+  // what happened, e.g. 'Order modified'
+  head?: string
+  side?: 'BUY' | 'SELL'
+  detail?: string
+  changes?: ToastChange[]
+}
+
+export interface PriceToast extends ToastExtra {
   title: string
   // symbol the alert belongs to when it is not the one on the chart (watchAlerts.ts)
   symbol?: string
@@ -16,8 +32,13 @@ export interface PriceToast {
 export const PRICE_FLASH_MS = 1350
 
 /** Shows a toast (with beep) for a triggered price alert. */
-export function firePriceToast(title: string, symbol?: string, kind?: OrderKind): void {
+export function firePriceToast(
+  title: string,
+  symbol?: string,
+  kind?: OrderKind,
+  extra?: ToastExtra
+): void {
   window.dispatchEvent(
-    new CustomEvent<PriceToast>(PRICE_EVENT, { detail: { title, symbol, kind } })
+    new CustomEvent<PriceToast>(PRICE_EVENT, { detail: { title, symbol, kind, ...extra } })
   )
 }

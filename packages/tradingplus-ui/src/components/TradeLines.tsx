@@ -10,7 +10,7 @@ import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer
 import { firePriceToast } from '../alerts/toastEvents'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { Side } from '../trading/paperEngine'
-import { tradeToast, changeText } from '../trading/tradeToasts'
+import { tradeToast } from '../trading/tradeToasts'
 import { symKey } from '../trading/orders'
 import { useScenePaint } from './SceneCanvas'
 import { useTradeSettings } from '../trading/tradeSettings'
@@ -150,7 +150,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                   (v === undefined ? ' removed on' : ' set on'),
                 symbol,
                 side,
-                detail: v === undefined ? '' : 'position, at ' + formatPrice(v)
+                detail: 'position',
+                before: k === 'sl' ? { sl: acct.sl } : { tp: acct.tp },
+                after: k === 'sl' ? { sl: v } : { tp: v }
               })
             } catch (e) {
               fail('Exit rejected')(e)
@@ -196,10 +198,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                         title: 'Order modified on',
                         symbol,
                         side,
-                        detail:
-                          o.name +
-                          ' · ' +
-                          changeText({ price: o.price ?? undefined }, { price: to })
+                        detail: o.name,
+                        before: { price: o.price ?? undefined },
+                        after: { price: to }
                       })
                     )
                     .catch(fail('Modify failed'))
@@ -228,7 +229,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                 title: (k === 'sl' ? 'Stop loss' : 'Take profit') + ' set on',
                 symbol,
                 side,
-                detail: o.name
+                detail: o.name,
+                before: k === 'sl' ? { sl: o.sl } : { tp: o.tp },
+                after: k === 'sl' ? { sl: v } : { tp: v }
               })
             )
             .catch(fail('Modify failed'))

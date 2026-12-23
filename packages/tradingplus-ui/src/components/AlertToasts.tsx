@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { instrumentLabel } from '@tradingplus/data-adapters'
 import { pageUnseen, showNotification } from '../alerts/notify'
 import { PRICE_EVENT, PRICE_FLASH_MS, firePriceToast } from '../alerts/toastEvents'
-import type { OrderKind, PriceToast } from '../alerts/toastEvents'
+import type { OrderKind, PriceToast, ToastExtra } from '../alerts/toastEvents'
 import { fmtClock as clock } from '../trading/format'
 
 // the toast API lives in alerts/toastEvents.ts; re-exported for the components that already import it from here
@@ -31,6 +31,8 @@ interface Toast {
   // set for order toasts: picks the icon and hides Edit
   kind?: OrderKind
   leaving?: boolean
+  // order toasts: headline, side and changed fields for the structured card
+  extra?: ToastExtra
 }
 
 const ORDER_ICON: Record<OrderKind, [string, string]> = {
@@ -109,15 +111,18 @@ function ToastCard({
   onEdit: () => void
   onClose: () => void
 }) {
+  const x = toast.extra
+  const color = toast.kind ? ORDER_ICON[toast.kind][0] : 'var(--color-accent)'
+  const sideColor = x?.side === 'BUY' ? 'var(--color-up)' : 'var(--color-down)'
   return (
     <div className="pointer-events-auto flex items-stretch overflow-hidden rounded-md bg-bg shadow-lg ring-1 ring-border">
-      <span className="w-0.5 shrink-0 bg-accent" />
+      <span className="w-1 shrink-0" style={{ background: color }} />
       <div className="min-w-0 flex-1 px-2.5 py-1.5">
         <div className="flex items-center gap-1.5 text-[12px] font-semibold text-fg">
           <svg
             viewBox="0 0 24 24"
             className="h-3.5 w-3.5 shrink-0"
-            style={{ color: toast.kind ? ORDER_ICON[toast.kind][0] : 'var(--color-accent)' }}
+            style={{ color }}
             strokeWidth="2"
             {...svgProps}
           >
@@ -144,20 +149,65 @@ function ToastCard({
             <Icon name="x" size={12} />
           </button>
         </div>
-        <div className="mt-0.5 flex items-center gap-2 text-[12px]">
-          <span className="min-w-0 flex-1 truncate text-fg2" title={toast.title}>
-            {toast.title}
-          </span>
-          {!toast.kind && (
-            <button
-              type="button"
-              className="shrink-0 text-[11px] text-accent hover:underline"
-              onClick={onEdit}
-            >
-              Edit
-            </button>
-          )}
-        </div>
+        {x?.head ? (
+          <div className="mt-1 flex items-center gap-1.5 text-[12px]">
+            <span className="shrink-0 font-semibold" style={{ color }}>
+              {x.head}
+            </span>
+            {x.side && (
+              <span
+                className="shrink-0 rounded px-1 text-[10px] font-bold uppercase"
+                style={{
+                  color: sideColor,
+                  background: 'color-mix(in srgb, ' + sideColor + ' 15%, transparent)'
+                }}
+              >
+                {x.side}
+              </span>
+            )}
+            {x.detail && (
+              <span className="min-w-0 truncate text-fg2" title={x.detail}>
+                {x.detail}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="mt-0.5 flex items-center gap-2 text-[12px]">
+            <span className="min-w-0 flex-1 truncate text-fg2" title={toast.title}>
+              {toast.title}
+            </span>
+            {!toast.kind && (
+              <button
+                type="button"
+                className="shrink-0 text-[11px] text-accent hover:underline"
+                onClick={onEdit}
+              >
+                Edit
+              </button>
+            )}
+          </div>
+        )}
+        {x?.changes && x.changes.length > 0 && (
+          <div className="mt-1.5 flex flex-col gap-0.5 rounded bg-border/30 px-2 py-1 font-mono text-[11px]">
+            {x.changes.map((c) => (
+              <div key={c.label} className="flex items-center gap-1.5">
+                <span className="w-10 shrink-0 text-muted">{c.label}</span>
+                {c.from === undefined ? (
+                  <span className="text-muted italic">not set</span>
+                ) : (
+                  <span className="text-muted line-through">{c.from}</span>
+                )}
+                <span className="text-fg2">→</span>
+                <span
+                  className="font-semibold"
+                  style={{ color: c.to === undefined ? 'var(--color-down)' : color }}
+                >
+                  {c.to ?? 'removed'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -197,7 +247,7 @@ export const AlertToasts = memo(function AlertToasts({
   }, [])
 
   const push = useCallback(
-    (titles: string[], sym?: string, kind?: OrderKind) => {
+    (titles: string[], sym?: string, kind?: OrderKind, extra?: ToastExtra) => {
       beep()
       useStore
         .getState()
@@ -211,6 +261,7 @@ export const AlertToasts = memo(function AlertToasts({
         id: nextId.current++,
         title,
         kind,
+        extra,
         at,
         symbol: sym ?? symRef.current
       }))
@@ -247,7 +298,7 @@ export const AlertToasts = memo(function AlertToasts({
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent<PriceToast>).detail
-      push([d.title], d.symbol, d.kind)
+      push([d.title], d.symbol, d.kind, d)
     }
     window.addEventListener(PRICE_EVENT, on)
     return () => window.removeEventListener(PRICE_EVENT, on)
