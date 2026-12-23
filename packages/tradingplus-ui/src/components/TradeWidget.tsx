@@ -14,7 +14,6 @@ import { Modal } from './Modal'
 import { OrderPanel } from './OrderPanel'
 import { useGrowOnly } from './useGrowOnly'
 import { tradeToast } from '../trading/tradeToasts'
-import { firePriceToast } from './AlertToasts'
 import { useStore } from '../state/store'
 import { getViewport } from '../chart/viewportStore'
 import { useTradeSettings } from '../trading/tradeSettings'
@@ -168,12 +167,14 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   openRef.current = (side) =>
     tradable && !replaying && !imported
       ? open(side ?? 'BUY')
-      : firePriceToast(
-          imported
+      : tradeToast({
+          kind: 'rejected',
+          title: 'Trading unavailable',
+          symbol,
+          note: imported
             ? 'An imported report is shown: pick a demo or real account to trade'
-            : 'Trading is not available for this symbol or during replay',
-          symbol
-        )
+            : 'Trading is not available for this symbol or during replay'
+        })
   if (!tradable || replaying) return null
   const patch = (p: Partial<Ticket>) => ticket && setDraft({ ...ticket, ...p })
   const error = ticket ? check(ticket, ltp, live, rules) : null

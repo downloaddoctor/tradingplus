@@ -211,5 +211,13 @@ bus.error.on((e) => {
   if (e.op !== 'write') return
   if (Date.now() - storageWarnedAt < 60_000) return
   storageWarnedAt = Date.now()
-  firePriceToast('Storage is full or blocked: recent changes may not be saved')
+  firePriceToast(
+    'Storage is full or blocked: recent changes may not be saved',
+    undefined,
+    'rejected',
+    {
+      head: 'Storage full',
+      note: 'Storage is full or blocked: recent changes may not be saved'
+    }
+  )
 })

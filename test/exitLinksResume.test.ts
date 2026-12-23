@@ -92,11 +92,12 @@ describe('resume after reload', () => {
 
   it('a link caught while arming is dropped with a check-your-position warning', async () => {
     saved = [link({ id: 'r2', phase: 'arming' })]
-    const { links, toasts } = await load()
+    const { links, held } = await load()
     await links.resumeExitLinks()
-    expect(toasts.firePriceToast).toHaveBeenCalledWith(
-      expect.stringContaining('check your position'),
-      'resumefake:X'
+    expect(held.heldToast).toHaveBeenCalledWith(
+      'resumefake:X',
+      'Exits not confirmed',
+      expect.stringContaining('check your position')
     )
     expect(links.linkExits('resumefake', 'resumefake:X')).toBeUndefined()
     links.haltExitLinks()

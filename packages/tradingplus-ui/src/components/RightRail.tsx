@@ -126,7 +126,18 @@ export function RightRail({
                         ? ': could not check splits'
                         : added > 0
                           ? ': ' + added + ' new split' + (added > 1 ? 's' : '') + ' found'
-                          : ': no new split')
+                          : ': no new split'),
+                    chartSym,
+                    'alert',
+                    {
+                      head: 'Split check',
+                      note:
+                        added === null
+                          ? 'Could not check splits'
+                          : added > 0
+                            ? added + ' new split' + (added > 1 ? 's' : '') + ' found'
+                            : 'No new split'
+                    }
                   )
                 )
                 .finally(() => setChecking(false))

@@ -11,7 +11,6 @@
 // - a link caught mid-send after a reload is dropped, because what reached the broker is unknown.
 import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
-import { firePriceToast } from '../alerts/toastEvents'
 import { heldToast, rejectToast } from './tradeToasts'
 import { getBrokerModule } from './brokers/registry'
 import type { BrokerModule } from './brokers/registry'
@@ -80,9 +79,10 @@ export function resumeExitLinks(): Promise<void> {
       const now = Date.now()
       for (const l of Array.isArray(saved) ? saved : []) {
         if (l.phase === 'arming')
-          firePriceToast(
-            'The stop loss / target watch was being armed when the app closed: check your position',
-            l.sym
+          heldToast(
+            l.sym,
+            'Exits not confirmed',
+            'The stop loss / target watch was being armed when the app closed: check your position'
           )
         else if (now - l.made < LIFE_MS && !links.some((x) => x.id === l.id)) links.push(l)
       }
