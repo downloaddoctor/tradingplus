@@ -504,7 +504,12 @@ export function OrderPanel(p: Props) {
 
         <div className={CARD}>
           <Row
-            label={'Trade value' + (live ? '' : ' (' + lev + 'x)')}
+            label={
+              'Trade value' +
+              (brokerMargin?.leverage
+                ? ' (' + Math.round(brokerMargin.leverage * 100) / 100 + 'x)'
+                : '')
+            }
             value={value === null ? '-' : fmt(value)}
             unit={ccy}
             strong
