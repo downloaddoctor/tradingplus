@@ -114,11 +114,14 @@ export function OrderPanel(p: Props) {
   // leverage of this symbol from the last answer, kept while the next one is on its way
   const [levBySym, setLevBySym] = useState<Record<string, number>>({})
   const lev = levBySym[ticket.sym] ?? 1
-  const available = brokerMargin?.available ?? 0
+  // the margin left from the last real answer, so the share modes can still turn typed text into a size
+  const [lastAvailable, setLastAvailable] = useState(0)
+  const available = brokerMargin?.available ?? lastAvailable
   const margin = value !== null ? value / lev : null
   const share = margin !== null && available > 0 ? (margin * 100) / available : 0
   const pct = Math.min(100, Math.round(share))
-  const askMargin = (!live || adapter.label() !== '') && ref !== null
+  // every account is asked only for a real size: a zero size shows zero margin and charges, and no call is made
+  const askMargin = (!live || adapter.label() !== '') && ref !== null && qty > 0
   useEffect(() => {
     if (!askMargin || ref === null) {
       setBrokerMargin(null)
@@ -126,11 +129,10 @@ export function OrderPanel(p: Props) {
     }
     let stale = false
     const id = setTimeout(() => {
-      // an empty or zero size is asked as one unit, only for the available margin and the leverage the size modes need; it costs nothing
-      const sized = qty > 0
-      void adapter.margin(sized ? ticket : { ...ticket, qty: 1 }, ref).then((m) => {
+      void adapter.margin(ticket, ref).then((m) => {
         if (stale) return
-        setBrokerMargin(m && !sized ? { ...m, required: 0, charges: 0 } : m)
+        setBrokerMargin(m)
+        if (m) setLastAvailable(m.available)
         const l = m?.leverage
         if (l && l >= 1) setLevBySym((x) => (x[ticket.sym] === l ? x : { ...x, [ticket.sym]: l }))
       })
