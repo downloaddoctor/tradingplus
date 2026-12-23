@@ -326,7 +326,8 @@ export function useNaviaData(): AccountData {
       price: o.prc || o.trgprc || null,
       ltp: null,
       detail: [o.prctyp, 'Pending'].filter(Boolean).join(' · '),
-      modify: (v: number) => modifyNavia(o, v),
+      product: o.prd === 'MIS' || o.prd === 'I' ? ('I' as const) : ('D' as const),
+      modify: (c) => modifyNavia(o, c.price, c.qty),
       cancel: async () => {
         const a = naviaAccount()
         if (!a) throw new Error('Navia not logged in')

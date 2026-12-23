@@ -14,7 +14,7 @@ interface Row {
 }
 
 /** Moves a waiting Navia order to a new price (limit price, or trigger of a stop order). The client order id changes; the order book is reloaded. */
-export async function modifyNavia(row: Row, v: number): Promise<void> {
+export async function modifyNavia(row: Row, v: number, newQty?: number): Promise<void> {
   const a = naviaAccount()
   if (!a) throw new Error('Navia not logged in')
   const type = (row.prctyp ?? '').toUpperCase()
@@ -26,7 +26,7 @@ export async function modifyNavia(row: Row, v: number): Promise<void> {
     ...a,
     exch: row.exch,
     tsym: row.tsym,
-    qty: row.qty ?? 0,
+    qty: newQty ?? row.qty ?? 0,
     trantype: row.trantype?.toUpperCase() === 'SELL' ? 'Sell' : 'Buy',
     prc: limit ? String(v) : String(row.prc ?? 0),
     trgprc: limit ? '0' : String(v),

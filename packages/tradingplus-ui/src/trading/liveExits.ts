@@ -1,0 +1,81 @@
+// Stop loss / target of a live broker account, read and written through the same AccountData shape as the demo account.
+// A position's exits are the waiting opposite orders beyond / below its price; setting one cancels the old order and sends a new one.
+// A waiting order's exits follow it once it fills (exitLinks.ts).
+import { placeLive, setLiveOrderExits } from './trading'
+import type { AccountData, OpenItem, PendingItem } from './accountTypes'
+
+function exitsOf(p: OpenItem, pending: PendingItem[]): OpenItem {
+  const side = p.net > 0 ? 'BUY' : 'SELL'
+  const opp = side === 'BUY' ? 'SELL' : 'BUY'
+  const ref = p.ltp ?? p.avg
+  let slOrder: PendingItem | undefined
+  let tpOrder: PendingItem | undefined
+  for (const o of pending) {
+    if (o.sym !== p.sym || o.price === null || o.side !== opp) continue
+    if (Number(o.text) > Math.abs(p.net) + 1e-6) continue
+    if ((side === 'BUY') === o.price > ref) tpOrder ??= o
+    else slOrder ??= o
+  }
+  const set = async (k: 'sl' | 'tp', v: number | undefined) => {
+    const old = k === 'sl' ? slOrder : tpOrder
+    if (!p.product) throw new Error('Product of this position is unknown')
+    if (v !== undefined && (v > ref === (side === 'BUY')) !== (k === 'tp'))
+      throw new Error('Level is on the wrong side of the price')
+    if (old) await old.cancel()
+    if (v !== undefined)
+      await placeLive(
+        {
+          sym: p.sym,
+          side: opp,
+          type: k === 'tp' ? 'LIMIT' : 'STOP',
+          qty: Math.abs(p.net),
+          price: v,
+          product: p.product
+        },
+        ref
+      )
+  }
+  return {
+    ...p,
+    sl: slOrder?.price ?? undefined,
+    tp: tpOrder?.price ?? undefined,
+    exitIds: [slOrder, tpOrder].filter((o): o is PendingItem => !!o).map((o) => o.id),
+    setExits: async (c) => {
+      if (c.sl !== slOrder?.price) await set('sl', c.sl)
+      if (c.tp !== tpOrder?.price) await set('tp', c.tp)
+    }
+  }
+}
+
+function orderWithExits(o: PendingItem): PendingItem {
+  const modify = o.modify
+  const product = o.product
+  if (!modify || o.price === null || !o.side) return o
+  return {
+    ...o,
+    modify: async (c) => {
+      await modify({ price: c.price, qty: c.qty })
+      if (('sl' in c || 'tp' in c) && !product) throw new Error('Product of this order is unknown')
+      if (product && ('sl' in c || 'tp' in c))
+        await setLiveOrderExits(o.id, {
+          sym: o.sym,
+          side: o.side!,
+          type: c.type ?? 'LIMIT',
+          qty: c.qty,
+          price: c.price,
+          product,
+          sl: c.sl,
+          tp: c.tp
+        })
+    }
+  }
+}
+
+/** The live account with stop loss / target on its positions and waiting orders, so the UI reads them like the demo account's. */
+export function withExits(data: AccountData): AccountData {
+  return {
+    ...data,
+    open: data.open.map((p) => exitsOf(p, data.pending)),
+    pending: data.pending.map(orderWithExits)
+  }
+}

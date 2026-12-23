@@ -9,6 +9,7 @@ vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceT
 import {
   haltExitLinks,
   placeWithExits,
+  setOrderExits,
   tickExitLinks
 } from '../packages/tradingplus-ui/src/trading/exitLinks'
 import { registerBrokerModule } from '../packages/tradingplus-ui/src/trading/brokers/registry'
@@ -79,6 +80,35 @@ describe('emulated exits', () => {
     await expect(placeWithExits(mod, { ...buy, sl: 105 }, 100)).rejects.toThrow('below')
     await expect(placeWithExits(mod, { ...buy, tp: 95 }, 100)).rejects.toThrow('above')
     expect(sent).toHaveLength(0)
+  })
+  it('exits set on a waiting order are sent after it fills, and a changed level is used', async () => {
+    await setOrderExits(mod, 'w1', { ...buy, type: 'LIMIT', price: 100 })
+    await setOrderExits(mod, 'w1', { ...buy, type: 'LIMIT', price: 100, sl: 95, tp: 120 })
+    expect(sent).toHaveLength(0)
+    net = 10
+    await tickExitLinks()
+    expect(sent.map((o) => [o.side, o.type, o.price])).toEqual([
+      ['SELL', 'STOP', 95],
+      ['SELL', 'LIMIT', 120]
+    ])
+  })
+  it('removing both exits of a waiting order drops its link', async () => {
+    await setOrderExits(mod, 'w2', { ...buy, type: 'LIMIT', price: 100 })
+    await setOrderExits(mod, 'w2', {
+      ...buy,
+      type: 'LIMIT',
+      price: 100,
+      sl: undefined,
+      tp: undefined
+    })
+    net = 10
+    await tickExitLinks()
+    expect(sent).toHaveLength(0)
+  })
+  it('refuses a level on the wrong side of a waiting order', async () => {
+    await expect(
+      setOrderExits(mod, 'w3', { ...buy, type: 'LIMIT', price: 100, sl: 105 })
+    ).rejects.toThrow('below')
   })
   it('a short entry mirrors the levels', async () => {
     await placeWithExits(mod, { ...buy, side: 'SELL', sl: 110, tp: 90 }, 100)

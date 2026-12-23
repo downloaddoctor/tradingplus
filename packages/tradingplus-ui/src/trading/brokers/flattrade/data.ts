@@ -163,7 +163,8 @@ export function useFlattradeData(): AccountData {
       ...describe(o),
       ltp: null,
       detail: [o.prctyp, 'Pending'].filter(Boolean).join(' · '),
-      modify: (v: number) => modifyFlattrade(o, v),
+      product: o.prd === 'I' ? ('I' as const) : ('D' as const),
+      modify: (c) => modifyFlattrade(o, c.price, c.qty),
       cancel: async () => {
         try {
           await flattradeCancelOrder(o.norenordno)

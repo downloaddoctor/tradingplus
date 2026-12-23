@@ -201,7 +201,8 @@ export async function modifyUpstox(
   validity: string | undefined,
   oldPrice: number | undefined,
   qty: number,
-  v: number
+  v: number,
+  newQty?: number
 ): Promise<void> {
   const t = type.toUpperCase()
   if (t !== 'LIMIT' && t !== 'SL' && t !== 'SL-M')
@@ -212,7 +213,7 @@ export async function modifyUpstox(
     validity: validity === 'IOC' ? 'IOC' : 'DAY',
     price: t === 'LIMIT' ? v : t === 'SL' ? oldPrice || v : 0,
     trigger_price: t === 'LIMIT' ? 0 : v,
-    quantity: qty
+    quantity: newQty ?? qty
   })
   ordersChanged()
 }

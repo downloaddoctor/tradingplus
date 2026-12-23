@@ -32,6 +32,8 @@ interface Props {
   onQty: (q: number) => void
   onUnitsText: (v: string) => void
   onNeedStop: () => void
+  // the size cannot change (an open position keeps its quantity)
+  locked?: boolean
 }
 
 /** Order size: the left box edits the mode named above it, the right chip shows the same size in a second mode. */
@@ -161,6 +163,7 @@ export function SizeField(p: Props) {
           onFocus={() => setText(plain(primary))}
           onBlur={() => setText(null)}
           onChange={(e) => edit(e.target.value)}
+          disabled={p.locked}
           onKeyDown={stepKeys(text ?? plain(primary), primary === 'units' ? p.step : 1, edit)}
         />
         <button

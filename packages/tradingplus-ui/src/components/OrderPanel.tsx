@@ -83,6 +83,8 @@ export function OrderPanel(p: Props) {
   const [ticksFirst, setTicksFirst] = useState({ tp: false, sl: false })
 
   const side = ticket.side
+  // editing a live order or position: side and product are fixed, a position keeps only its exits
+  const edit = ticket.edit
   const color = sideColor(side)
   const indian = isIndianSym(p.sym)
   const ccy = indian ? 'INR' : 'USD'
@@ -180,7 +182,7 @@ export function OrderPanel(p: Props) {
   }
   // switching direction mirrors the exits around the entry, so they stay on the right side
   const pickSide = (s: Side) => {
-    if (s === side) return
+    if (s === side || edit) return
     const flip = (v: number | undefined) =>
       v === undefined || ref === null || !Number.isFinite(v) ? v : snapPrice(p.sym, 2 * ref - v)
     p.patch({ side: s, sl: flip(ticket.sl), tp: flip(ticket.tp) })
@@ -206,6 +208,7 @@ export function OrderPanel(p: Props) {
         type="button"
         aria-pressed={on}
         onClick={() => pickSide(s)}
+        disabled={!!edit}
         className={
           'relative px-4 py-2 transition-colors duration-200 ' +
           (s === 'BUY' ? 'text-end' : 'text-start')
@@ -299,7 +302,12 @@ export function OrderPanel(p: Props) {
     )
   }
 
-  const submitLabel = (live ? 'Review ' : '') + (side === 'BUY' ? 'Buy' : 'Sell')
+  const submitLabel =
+    edit === 'position'
+      ? 'Update exits'
+      : edit
+        ? 'Modify order'
+        : (live ? 'Review ' : '') + (side === 'BUY' ? 'Buy' : 'Sell')
   const problem = p.blocked ?? p.error ?? (over ? 'Not enough available margin' : null)
   const rr = ratio === null ? null : Math.min(100, (1 / (1 + ratio)) * 100)
 
@@ -343,6 +351,7 @@ export function OrderPanel(p: Props) {
                   })
                 }
                 className="py-1.5 text-center text-sm font-semibold transition-colors"
+                disabled={!!edit}
                 style={{ color: ticket.type === t ? 'var(--color-strong)' : 'var(--color-fg2)' }}
               >
                 {t[0] + t.slice(1).toLowerCase()}
@@ -360,7 +369,7 @@ export function OrderPanel(p: Props) {
           </div>
         </div>
 
-        {ticket.type !== 'MARKET' && (
+        {ticket.type !== 'MARKET' && edit !== 'position' && (
           <div>
             <div className={LABEL + ' mb-2'}>
               {ticket.type === 'LIMIT' ? 'Limit price' : 'Stop price'}
@@ -408,9 +417,10 @@ export function OrderPanel(p: Props) {
             p.patch({ qty: num(v) })
           }}
           onNeedStop={() => p.toggleLevel('sl')}
+          locked={edit === 'position'}
         />
 
-        {!live && (
+        {!live && edit !== 'position' && (
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className={LABEL}>Margin used</span>
@@ -483,6 +493,7 @@ export function OrderPanel(p: Props) {
                 key={pr}
                 type="button"
                 onClick={() => p.patch({ product: pr })}
+                disabled={!!edit}
                 className={
                   'rounded-md py-1.5 text-xs font-semibold transition-colors ' +
                   (ticket.product === pr ? 'bg-border2 text-strong' : 'text-fg2')

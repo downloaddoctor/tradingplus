@@ -46,6 +46,11 @@ describe('modify flattrade', () => {
     expect(sent[0][1]).toContain('"tsym":"M%26M-EQ"')
     expect(sent[0][1]).not.toContain('trgprc')
   })
+  it('changes the quantity together with the price', async () => {
+    await modifyFlattrade(row, 101, 4)
+    expect(sent[0][1]).toContain('"qty":"4"')
+    expect(sent[0][1]).toContain('"prc":"101"')
+  })
   it('moves the trigger of a stop order and keeps its limit price', async () => {
     await modifyFlattrade({ ...row, prctyp: 'SL-LMT', prc: '99' }, 98)
     expect(sent[0][1]).toContain('"prc":"99"')

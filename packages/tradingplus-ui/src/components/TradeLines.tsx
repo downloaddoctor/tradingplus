@@ -1,28 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { formatPrice } from '@tradingplus/chart-engine'
 import type { Viewport } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
 import { isIndianSym } from '../trading/brokers/registry'
-import {
-  exitsAllowed,
-  placeLive,
-  placePaper,
-  snapPrice,
-  useTrading,
-  usePrice
-} from '../trading/trading'
-import { AccountScope, useAccount, useActiveKind, useAdapter } from '../trading/tradingLayer'
-import type { OpenItem, PendingItem } from '../trading/accountTypes'
+import { snapPrice, useTrading, usePrice } from '../trading/trading'
+import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
 import { firePriceToast } from '../alerts/toastEvents'
 import { ConfirmDialog } from './ConfirmDialog'
-import { levelError, restingType } from '../trading/paperEngine'
+import { restingType } from '../trading/paperEngine'
 import type { Side } from '../trading/paperEngine'
 import { tradeToast } from '../trading/tradeToasts'
 import { symKey } from '../trading/orders'
-import { useOrders } from '../trading/ordersStore'
-import { positionsOf } from '../trading/positions'
-import { adjustOrders, useSplitsFor } from '../trading/splits'
 import { useScenePaint } from './SceneCanvas'
 import { useTradeSettings } from '../trading/tradeSettings'
 import { local } from '../data'
@@ -40,65 +29,29 @@ import type { PaintState } from './tradeLinesPaint'
  */
 export function TradeLines(p: { viewport: Viewport; symbol: string }) {
   const kind = useActiveKind()
-  return kind === 'live' ? (
-    <AccountScope kind="live">
-      <LiveFeed {...p} />
+  return (
+    <AccountScope kind={kind}>
+      <TradeLinesView {...p} />
     </AccountScope>
-  ) : (
-    <TradeLinesView {...p} live={null} />
   )
 }
 
-// the live broker account of the chart: open positions and waiting orders, read through the same layer as the orders panel
-function LiveFeed(p: { viewport: Viewport; symbol: string }) {
-  const { data } = useAccount()
+// every account (demo, live broker, imported report) is read through the same AccountData: this view never asks which one it is
+function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: string }) {
+  const { data, adapter } = useAccount()
   const { loadPending } = data
   useEffect(() => {
     loadPending?.()
   }, [loadPending])
-  return <TradeLinesView {...p} live={{ open: data.open, pending: data.pending }} />
-}
-
-interface LiveChart {
-  open: OpenItem[]
-  pending: PendingItem[]
-}
-
-function TradeLinesView({
-  viewport,
-  symbol,
-  live
-}: {
-  viewport: Viewport
-  symbol: string
-  live: LiveChart | null
-}) {
-  const paper = useTrading((s) => s.paper)
   const draft = useTrading((s) => s.draft)
-  const editable = useAdapter().caps.editOrders
   const setDraft = useTrading((s) => s.setDraft)
-  const update = useTrading((s) => s.update)
   const replaying = useStore((s) => s.replay.active || s.replay.picking)
-  const pos = editable ? paper.positions[symbol] : undefined
   const mine = draft && draft.sym === symbol ? draft : null
-  const waiting = editable && paper.orders.some((o) => o.sym === symbol)
-  // open position of the imported broker report for this symbol
   const importedKey = symKey(symbol.slice(symbol.indexOf(':') + 1))
-  const importedOrders = useOrders((s) => s.orders)
-  const importedSplits = useSplitsFor([importedKey])
-  const imp = useMemo(
-    () =>
-      positionsOf(
-        adjustOrders(importedOrders, importedSplits).filter((o) => o.sym === importedKey)
-      ).get(importedKey),
-    [importedOrders, importedSplits, importedKey]
-  )
-  const openImp = !!imp && Math.abs(imp.net) > 1e-6 && imp.avg > 0
-  const livePos = live?.open.find((x) => x.sym === symbol)
-  const livePending = (live?.pending ?? []).filter((x) => x.sym === symbol && x.price !== null)
-  const ltp = usePrice(
-    pos || mine || waiting || openImp || livePos || livePending.length ? symbol : null
-  )
+  const sameSym = (s: string) => s === symbol || s === importedKey
+  const acct = data.open.find((x) => sameSym(x.sym) && Math.abs(x.net) > 1e-6)
+  const pending = data.pending.filter((x) => sameSym(x.sym) && x.price !== null)
+  const ltp = usePrice(acct || mine || pending.length ? symbol : null)
   const rootRef = useRef<HTMLDivElement>(null)
   // live close / cancel asks first, in the app's own modal
   const [ask, setAsk] = useState<{
@@ -112,6 +65,8 @@ function TradeLinesView({
   const entryW = useRef(new Map<string, number>())
   const [chipX, setChipX] = useState(readChipX)
   const grabX = useRef<number | null>(null)
+  // time of the last drag, so its closing click is ignored
+  const moved = useRef(0)
   const [drag, setDrag] = useState<{ id: string; price: number } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   // chip under the pointer (shows its grip and remove button)
@@ -126,10 +81,19 @@ function TradeLinesView({
 
   const groups: Group[] = []
 
-  if (pos && !replaying) {
-    const side: Side = pos.qty > 0 ? 'BUY' : 'SELL'
-    const gain = ltp === null ? null : (ltp - pos.avg) * pos.qty
-    const currency = symbol.startsWith('binance:')
+  const hidden = new Set(acct?.exitIds ?? [])
+  const fail = (what: string) => (e: unknown) =>
+    firePriceToast(what + ' · ' + (e instanceof Error ? e.message : 'failed'), symbol)
+  // an account that sends real requests asks first, in the app's own modal; the others act at once
+  const act = (title: string, message: string, label: string, run: () => void | Promise<void>) =>
+    data.confirmCancel ? setAsk({ title, message, label, run }) : void run()
+
+  if (acct && !replaying) {
+    const net = acct.net
+    const side: Side = net > 0 ? 'BUY' : 'SELL'
+    const px = ltp ?? acct.ltp
+    const gain = px === null ? null : (px - acct.avg) * net * acct.mult
+    const ccy = symbol.startsWith('binance:')
       ? 'USD'
       : isIndianSym(symbol) || /\.(NS|BO)$/.test(symbol)
         ? 'INR'
@@ -137,289 +101,103 @@ function TradeLinesView({
     groups.push({
       key: 'pos',
       side,
-      qty: Math.abs(pos.qty),
-      label:
-        gain === null
-          ? '...'
-          : (gain >= 0 ? '+' : '-') + formatPrice(Math.abs(gain)) + ' ' + currency,
-      labelColor: gain === null ? undefined : gain >= 0 ? 'var(--color-up)' : 'var(--color-down)',
-      price: pos.avg,
-      color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-      sl: pos.sl,
-      tp: pos.tp,
-      remove:
-        ltp === null
-          ? undefined
-          : () =>
-              placePaper(
-                {
-                  sym: symbol,
-                  side: side === 'BUY' ? 'SELL' : 'BUY',
-                  type: 'MARKET',
-                  qty: Math.abs(pos.qty),
-                  product: 'I'
-                },
-                ltp
-              ),
-      setLevel: (k, v) => {
-        // a level on the wrong side of the market would fire at once
-        const bad =
-          v !== undefined &&
-          (ltp === null ||
-            levelError(side, ltp, k === 'sl' ? v : undefined, k === 'tp' ? v : undefined))
-        if (bad) return
-        update((s) => {
-          const p = s.positions[symbol]
-          return p ? { ...s, positions: { ...s.positions, [symbol]: { ...p, [k]: v } } } : s
-        })
-        tradeToast({
-          kind: v === undefined ? 'cancelled' : 'modified',
-          title:
-            (k === 'sl' ? 'Stop loss' : 'Take profit') +
-            (v === undefined ? ' removed on' : ' set on'),
-          symbol,
-          side,
-          detail: v === undefined ? '' : 'position, at ' + formatPrice(v)
-        })
-      }
-    })
-  }
-
-  // waiting exit orders of the live position: an opposite order beyond the price is its target, below it is its stop loss
-  const exitOrders: PendingItem[] = []
-  if (livePos && !replaying) {
-    const net = livePos.net
-    const side: Side = net > 0 ? 'BUY' : 'SELL'
-    const px = ltp ?? livePos.ltp
-    const gain = px === null ? null : (px - livePos.avg) * net * livePos.mult
-    const prod = livePos.product
-    const opp: Side = side === 'BUY' ? 'SELL' : 'BUY'
-    const ref = px ?? livePos.avg
-    let slOrder: PendingItem | undefined
-    let tpOrder: PendingItem | undefined
-    // a position of a broker without exits has no stop loss / target: an exit is a plain opposite order, drawn as its own line
-    const plain = !exitsAllowed(symbol)
-    for (const o of plain ? [] : livePending) {
-      if (o.side !== opp || Number(o.text) > Math.abs(net) + 1e-6) continue
-      const isTp = (side === 'BUY') === o.price! > ref
-      if (isTp) tpOrder ??= o
-      else slOrder ??= o
-    }
-    for (const o of [slOrder, tpOrder]) if (o) exitOrders.push(o)
-    groups.push({
-      key: 'pos',
-      side,
-      qty: Math.abs(net),
-      label: gain === null ? '...' : (gain >= 0 ? '+' : '-') + formatPrice(Math.abs(gain)) + ' INR',
-      labelColor: gain === null ? undefined : gain >= 0 ? 'var(--color-up)' : 'var(--color-down)',
-      price: livePos.avg,
-      color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-      sl: slOrder?.price ?? undefined,
-      tp: tpOrder?.price ?? undefined,
-      noLevels: plain,
-      remove:
-        px === null || !prod
-          ? undefined
-          : () =>
-              setAsk({
-                title: 'Close position',
-                message: 'Close ' + Math.abs(net) + ' ' + livePos.name + ' at market?',
-                label: 'Close',
-                run: () => {
-                  void placeLive(
-                    {
-                      sym: symbol,
-                      side: side === 'BUY' ? 'SELL' : 'BUY',
-                      type: 'MARKET',
-                      qty: Math.abs(net),
-                      product: prod
-                    },
-                    px
-                  ).catch((e: unknown) =>
-                    firePriceToast(
-                      'Order rejected · ' + (e instanceof Error ? e.message : 'failed'),
-                      symbol
-                    )
-                  )
-                }
-              }),
-      setLevel: (k, v) => {
-        const old = k === 'sl' ? slOrder : tpOrder
-        if (!prod) {
-          firePriceToast('Product of this position is unknown', symbol)
-          return
-        }
-        if (v !== undefined && (px === null || (v > px === (side === 'BUY')) !== (k === 'tp'))) {
-          firePriceToast('Level is on the wrong side of the price', symbol)
-          return
-        }
-        const name = k === 'sl' ? 'stop loss' : 'target'
-        setAsk({
-          title: v === undefined ? 'Remove ' + name : 'Set ' + name,
-          message:
-            v === undefined
-              ? 'Cancel the ' + name + ' order of ' + livePos.name + '?'
-              : 'Send a ' +
-                name +
-                ' order for ' +
-                Math.abs(net) +
-                ' ' +
-                livePos.name +
-                ' at ' +
-                formatPrice(v) +
-                '?' +
-                (old ? ' The current one is cancelled first.' : ''),
-          label: v === undefined ? 'Remove' : 'Send order',
-          run: async () => {
-            try {
-              if (old) await old.cancel()
-              if (v !== undefined)
-                await placeLive(
-                  {
-                    sym: symbol,
-                    side: opp,
-                    type: k === 'tp' ? 'LIMIT' : 'STOP',
-                    qty: Math.abs(net),
-                    price: v,
-                    product: prod
-                  },
-                  px ?? livePos.avg
-                )
-            } catch (e) {
-              firePriceToast(
-                'Order rejected · ' + (e instanceof Error ? e.message : 'failed'),
-                symbol
-              )
-            }
-          }
-        })
-      }
-    })
-  }
-
-  if (live && !replaying) {
-    for (const o of livePending) {
-      if (exitOrders.includes(o)) continue
-      const side: Side = o.side ?? 'BUY'
-      groups.push({
-        key: 'live:' + o.id,
-        side,
-        qty: Number(o.text) || 0,
-        label:
-          (side === 'BUY' ? 'Buy ' : 'Sell ') + (o.detail.split(' · ')[0] || 'order').toLowerCase(),
-        price: o.price!,
-        move: o.modify
-          ? (v) => {
-              const to = snapPrice(symbol, v)
-              setAsk({
-                title: 'Modify order',
-                message: 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
-                label: 'Modify order',
-                run: () => {
-                  void Promise.resolve(o.modify!(to)).catch((e: unknown) =>
-                    firePriceToast(
-                      'Modify failed · ' + (e instanceof Error ? e.message : 'failed'),
-                      symbol
-                    )
-                  )
-                }
-              })
-            }
-          : undefined,
-        color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-        noLevels: true,
-        remove: () =>
-          setAsk({
-            title: 'Cancel order',
-            message: 'Cancel this ' + o.name + ' order?',
-            label: 'Cancel order',
-            run: () => {
-              void Promise.resolve(o.cancel()).catch((e: unknown) =>
-                firePriceToast(
-                  'Cancel failed · ' + (e instanceof Error ? e.message : 'failed'),
-                  symbol
-                )
-              )
-            }
-          }),
-        setLevel: () => {}
-      })
-    }
-  }
-
-  if (!pos && !livePos && imp && openImp && !replaying) {
-    const side: Side = imp.net > 0 ? 'BUY' : 'SELL'
-    const gain = ltp === null ? null : (ltp - imp.avg) * imp.net
-    const ccy = /\.(NS|BO)$/.test(symbol) || isIndianSym(symbol) ? 'INR' : ''
-    groups.push({
-      key: 'pos',
-      side,
-      qty: Math.abs(Math.round(imp.net * 100) / 100),
+      qty: Math.abs(Math.round(net * 100) / 100),
       label:
         gain === null ? '...' : (gain >= 0 ? '+' : '-') + formatPrice(Math.abs(gain)) + ' ' + ccy,
       labelColor: gain === null ? undefined : gain >= 0 ? 'var(--color-up)' : 'var(--color-down)',
-      price: imp.avg,
+      price: acct.avg,
       color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-      noLevels: true,
-      setLevel: () => {}
+      sl: acct.sl,
+      tp: acct.tp,
+      noLevels: !acct.setExits,
+      remove:
+        data.closeNow && px !== null
+          ? () =>
+              act(
+                'Close position',
+                'Close ' + Math.abs(net) + ' ' + acct.name + ' at market?',
+                'Close',
+                () => data.closeNow!({ ...acct, ltp: px })
+              )
+          : undefined,
+      setLevel: (k, v) => {
+        const name = k === 'sl' ? 'stop loss' : 'target'
+        act(
+          v === undefined ? 'Remove ' + name : 'Set ' + name,
+          v === undefined
+            ? 'Remove the ' + name + ' of ' + acct.name + '?'
+            : 'Set the ' +
+                name +
+                ' of ' +
+                acct.name +
+                ' at ' +
+                formatPrice(v) +
+                '? An existing one is replaced.',
+          v === undefined ? 'Remove' : 'Set ' + name,
+          async () => {
+            try {
+              await acct.setExits!({ sl: acct.sl, tp: acct.tp, [k]: v })
+              tradeToast({
+                kind: v === undefined ? 'cancelled' : 'modified',
+                title:
+                  (k === 'sl' ? 'Stop loss' : 'Take profit') +
+                  (v === undefined ? ' removed on' : ' set on'),
+                symbol,
+                side,
+                detail: v === undefined ? '' : 'position, at ' + formatPrice(v)
+              })
+            } catch (e) {
+              fail('Exit rejected')(e)
+            }
+          }
+        )
+      }
     })
   }
 
-  if (editable && !replaying) {
-    for (const o of paper.orders) {
-      // the order being edited in the panel is drawn as the draft instead
-      if (o.sym !== symbol || mine?.orderId === o.id) continue
-      const kind = o.type === 'LIMIT' ? 'limit' : 'stop'
-      const toast = (what: 'modified' | 'cancelled', price: number, type = o.type) =>
-        tradeToast({
-          kind: what,
-          title: (type === 'LIMIT' ? 'Limit' : 'Stop') + ' order ' + what + ' on',
-          symbol,
-          side: o.side,
-          detail: o.qty + ' at ' + formatPrice(price)
-        })
+  if (!replaying) {
+    for (const o of pending) {
+      // exit orders of the position are its levels; the order being edited in the panel is drawn as the draft
+      if (hidden.has(o.id) || mine?.orderId === o.id) continue
+      const side: Side = o.side ?? 'BUY'
+      const qty = o.qty ?? (Number(o.text) || 0)
+      const word = (v: number) =>
+        (side === 'BUY' ? 'Buy ' : 'Sell ') +
+        (ltp === null ? 'order' : restingType(side, v, ltp).toLowerCase())
       groups.push({
-        key: o.id,
-        side: o.side,
-        qty: o.qty,
-        label: (o.side === 'BUY' ? 'Buy ' : 'Sell ') + kind,
-        price: o.price,
-        color: o.side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
+        key: 'o:' + o.id,
+        side,
+        qty,
+        label: word(o.price!),
+        labelAt: word,
+        price: o.price!,
+        color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
         sl: o.sl,
         tp: o.tp,
-        labelAt: (v) =>
-          (o.side === 'BUY' ? 'Buy ' : 'Sell ') +
-          (ltp === null ? kind : restingType(o.side, v, ltp).toLowerCase()),
-        move: (v) => {
-          // without a price the waiting type is unknown, and the wrong one would fill at once
-          if (ltp === null || levelError(o.side, v, o.sl, o.tp)) return
-          const type = restingType(o.side, v, ltp)
-          update((s) => ({
-            ...s,
-            orders: s.orders.map((x) => (x.id === o.id ? { ...x, price: v, type } : x))
-          }))
-          toast('modified', v, type)
-        },
-        remove: () => {
-          update((s) => ({ ...s, orders: s.orders.filter((x) => x.id !== o.id) }))
-          toast('cancelled', o.price)
-        },
-        setLevel: (k, v) => {
-          const bad =
-            v !== undefined &&
-            levelError(o.side, o.price, k === 'sl' ? v : undefined, k === 'tp' ? v : undefined)
-          if (bad) return
-          update((s) => ({
-            ...s,
-            orders: s.orders.map((x) => (x.id === o.id ? { ...x, [k]: v } : x))
-          }))
-          toast('modified', o.price)
-        }
+        noLevels: !o.modify || !adapter.exits(symbol),
+        move: o.modify
+          ? (v) => {
+              const to = snapPrice(symbol, v)
+              act(
+                'Modify order',
+                'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
+                'Modify order',
+                () => o.modify!({ price: to, qty }).catch(fail('Modify failed'))
+              )
+            }
+          : undefined,
+        remove: () =>
+          act('Cancel order', 'Cancel this ' + o.name + ' order?', 'Cancel order', () =>
+            Promise.resolve(o.cancel()).catch(fail('Cancel failed'))
+          ),
+        setLevel: (k, v) =>
+          void o.modify!({ price: o.price!, qty, sl: o.sl, tp: o.tp, [k]: v }).catch(
+            fail('Modify failed')
+          )
       })
     }
   }
-
-  if (mine && !replaying) {
+  if (mine && mine.edit !== 'position' && !replaying) {
     const market = mine.type === 'MARKET'
     const price = market ? ltp : mine.price
     if (price !== null && price !== undefined && Number.isFinite(price)) {
@@ -524,6 +302,52 @@ function TradeLinesView({
     }
   }
 
+  // a click on a line opens its order panel: a waiting order (price, size, exits) or the position (exits only)
+  const openEdit = (key: string) => {
+    if (key === 'pos' && acct) {
+      const exits = groups.find((x) => x.key === 'pos')
+      setDraft({
+        sym: symbol,
+        side: acct.net > 0 ? 'BUY' : 'SELL',
+        type: 'MARKET',
+        qty: Math.abs(acct.net),
+        price: acct.avg,
+        sl: exits?.sl,
+        tp: exits?.tp,
+        product: acct.product ?? 'I',
+        edit: 'position',
+        commit: async (t) => {
+          if (!acct.setExits) throw new Error('This account cannot change exits')
+          await acct.setExits({ sl: t.sl, tp: t.tp })
+        }
+      })
+      return
+    }
+    const o = pending.find((x) => 'o:' + x.id === key)
+    const modify = o?.modify
+    if (!o || !modify) return
+    const side: Side = o.side ?? 'BUY'
+    setDraft({
+      sym: symbol,
+      side,
+      type: ltp === null ? 'LIMIT' : restingType(side, o.price!, ltp),
+      qty: o.qty ?? (Number(o.text) || 0),
+      price: o.price!,
+      sl: o.sl,
+      tp: o.tp,
+      product: o.product ?? useTradeSettings.getState().product,
+      orderId: o.id,
+      edit: 'order',
+      commit: (t) =>
+        modify({
+          price: t.price ?? o.price!,
+          qty: t.qty,
+          type: t.type === 'MARKET' ? undefined : t.type,
+          sl: t.sl,
+          tp: t.tp
+        })
+    })
+  }
   const priceAt = (e: PointerEvent) => {
     const rect = rootRef.current!.getBoundingClientRect()
     const y = Math.min(rect.height, Math.max(0, e.clientY - rect.top))
@@ -553,6 +377,7 @@ function TradeLinesView({
       // a plain click moves nothing
       if (drag?.id !== id) return
       setDrag(null)
+      moved.current = Date.now()
       commit(priceAt(e))
     },
     onPointerCancel: () => setDrag(null)
@@ -608,7 +433,9 @@ function TradeLinesView({
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         if (grabX.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+
         const r = rootRef.current!.getBoundingClientRect()
+        moved.current = Date.now()
         const left = e.clientX - r.left - grabX.current
         setChipX(Math.round(Math.min(r.width - 60, Math.max(w + TIP + 8, r.width - left))))
       },
@@ -670,30 +497,7 @@ function TradeLinesView({
         // double click opens a waiting limit / stop order in the order panel for editing
         const openPanel = (e: { stopPropagation: () => void }) => {
           e.stopPropagation()
-          const o = editable ? paper.orders.find((x) => x.id === g.key) : undefined
-          if (!o) {
-            // a live position opens the ticket to close it, with the TP / SL switches
-            if (g.key === 'pos' && livePos?.product)
-              setDraft({
-                sym: symbol,
-                side: livePos.net > 0 ? 'SELL' : 'BUY',
-                type: 'MARKET',
-                qty: Math.abs(livePos.net),
-                product: livePos.product
-              })
-            return
-          }
-          setDraft({
-            sym: o.sym,
-            side: o.side,
-            type: o.type,
-            qty: o.qty,
-            price: o.price,
-            sl: o.sl,
-            tp: o.tp,
-            product: useTradeSettings.getState().product,
-            orderId: o.id
-          })
+          openEdit(g.key)
         }
         return (
           <div key={g.key}>
@@ -717,6 +521,10 @@ function TradeLinesView({
                     cursor: g.move ? 'ns-resize' : g.key === 'pos' ? 'ew-resize' : 'default'
                   }}
                   {...(g.move ? dragProps(g.key, g.move) : g.key === 'pos' ? sideProps(L.w) : {})}
+                  onClick={(e) => {
+                    // a drag ends with a click too: only a plain click opens the panel
+                    if (Date.now() - moved.current > 300) openPanel(e)
+                  }}
                   onDoubleClick={openPanel}
                 />
                 {L.active && g.remove && (

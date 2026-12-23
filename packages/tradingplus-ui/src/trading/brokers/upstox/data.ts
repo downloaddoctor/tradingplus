@@ -213,9 +213,18 @@ export function useUpstoxData(): AccountData {
         price: o.price || o.trigger_price || null,
         ltp: null,
         detail: o.status ?? '',
+        product: o.product === 'I' ? ('I' as const) : ('D' as const),
         modify: /^(LIMIT|SL|SL-M)$/i.test(o.order_type ?? '')
-          ? (v: number) =>
-              modifyUpstox(o.order_id!, o.order_type!, o.validity, o.price, o.quantity, v)
+          ? (c: { price: number; qty: number }) =>
+              modifyUpstox(
+                o.order_id!,
+                o.order_type!,
+                o.validity,
+                o.price,
+                o.quantity,
+                c.price,
+                c.qty
+              )
           : undefined,
         cancel: () => cancel({ id: o.order_id!, kind: 'order', text: liveName(o) })
       })),

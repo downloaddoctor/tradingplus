@@ -33,6 +33,8 @@ interface Link {
   phase: 'entry' | 'arming' | 'armed'
   slId?: string
   tpId?: string
+  // id of the waiting entry order at the broker, when the link was made for an existing order
+  order?: string
   // consecutive reads that found the position closed
   zero?: number
   made: number
@@ -222,6 +224,67 @@ async function settle(list: Link[]): Promise<void> {
 /** Reads every link now, whatever the price is (tests). The app itself only reads when the price reaches a level. */
 export async function tickExitLinks(): Promise<void> {
   await settle([...links])
+}
+
+/** Creates, updates or removes the exits that follow a waiting entry order that already exists at the broker (edit from the order panel). */
+export async function setOrderExits(m: BrokerModule, orderId: string, t: Ticket): Promise<void> {
+  const em = m.emulated
+  if (!em) {
+    if (t.sl !== undefined || t.tp !== undefined)
+      throw new Error('This broker cannot attach a stop loss or target to a waiting order')
+    return
+  }
+  await resumeExitLinks()
+  const old = links.find((l) => l.broker === m.id && l.order === orderId)
+  if (t.sl === undefined && t.tp === undefined) {
+    if (old && old.phase === 'entry') {
+      unwatch(old.id)
+      links = links.filter((l) => l !== old)
+      save()
+    }
+    return
+  }
+  const dir = t.side === 'BUY' ? 1 : -1
+  const ref = t.price
+  if (ref !== undefined) {
+    if (t.sl !== undefined && (ref - t.sl) * dir <= 0)
+      throw new Error('Stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' the entry price')
+    if (t.tp !== undefined && (t.tp - ref) * dir <= 0)
+      throw new Error('Target must be ' + (dir > 0 ? 'above' : 'below') + ' the entry price')
+  }
+  if (old) {
+    if (old.phase !== 'entry')
+      throw new Error('The entry already filled: edit the position instead')
+    Object.assign(old, { sl: t.sl, tp: t.tp, qty: t.qty, entryType: t.type, entryPrice: t.price })
+    save()
+    return
+  }
+  const base = await em.netQty(t)
+  if (base === null)
+    throw new Error('Cannot read your ' + m.id + ' position, so the exits cannot be tracked')
+  const link: Link = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    broker: m.id,
+    sym: t.sym,
+    side: t.side,
+    qty: t.qty,
+    product: t.product,
+    sl: t.sl,
+    tp: t.tp,
+    entryType: t.type,
+    entryPrice: t.price,
+    base,
+    phase: 'entry',
+    made: Date.now(),
+    order: orderId
+  }
+  links.push(link)
+  save()
+  watch(link)
+  firePriceToast(
+    'Stop loss / target are sent after the entry fills, by this app: keep it open',
+    t.sym
+  )
 }
 
 /** Sends the entry as a plain order and keeps its stop loss / target to send after the fill. */

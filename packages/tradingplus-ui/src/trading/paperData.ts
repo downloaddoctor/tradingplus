@@ -2,6 +2,7 @@ import { nameOf } from './format'
 import type { Order } from './orders'
 import { openLotsOf } from './positions'
 import { placePaper, useTrading } from './trading'
+import { levelError, restingType } from './paperEngine'
 import { useQuotes } from './accountTypes'
 import type { AccountData } from './accountTypes'
 
@@ -43,7 +44,21 @@ export function usePaperData(): AccountData {
         mult: 1,
         time: list[0]?.time ?? p.time ?? 0,
         list,
-        note: levels(p.sl, p.tp)
+        note: levels(p.sl, p.tp),
+        sl: p.sl,
+        tp: p.tp,
+        setExits: async (c) => {
+          const ltp = q[sym]
+          if (ltp === undefined) throw new Error('No live price yet')
+          const bad = levelError(p.qty > 0 ? 'BUY' : 'SELL', ltp, c.sl, c.tp)
+          if (bad) throw new Error(bad)
+          update((s) => {
+            const cur = s.positions[sym]
+            return cur
+              ? { ...s, positions: { ...s.positions, [sym]: { ...cur, sl: c.sl, tp: c.tp } } }
+              : s
+          })
+        }
       }
     }),
     pending: paper.orders.map((o) => ({
@@ -52,9 +67,28 @@ export function usePaperData(): AccountData {
       name: nameOf(o.sym),
       side: o.side,
       text: (o.type === 'LIMIT' ? 'Limit ' : 'Stop ') + o.qty,
+      qty: o.qty,
+      product: 'I' as const,
       price: o.price,
       ltp: q[o.sym] ?? null,
       detail: levels(o.sl, o.tp),
+      sl: o.sl,
+      tp: o.tp,
+      modify: async (c: { price: number; qty: number; sl?: number; tp?: number }) => {
+        const ltp = q[o.sym]
+        if (ltp === undefined) throw new Error('No live price yet')
+        const sl = 'sl' in c ? c.sl : o.sl
+        const tp = 'tp' in c ? c.tp : o.tp
+        const bad = levelError(o.side, c.price, sl, tp)
+        if (bad) throw new Error(bad)
+        const type = restingType(o.side, c.price, ltp)
+        update((s) => ({
+          ...s,
+          orders: s.orders.map((x) =>
+            x.id === o.id ? { ...x, price: c.price, qty: c.qty, type, sl, tp } : x
+          )
+        }))
+      },
       cancel: () => update((s) => ({ ...s, orders: s.orders.filter((x) => x.id !== o.id) }))
     })),
     closed: (paper.closed ?? []).map((c) => ({

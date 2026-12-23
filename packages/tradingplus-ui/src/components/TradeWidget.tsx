@@ -181,6 +181,14 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
 
   const submit = () => {
     if (!ticket || ltp === null || error || blocked) return
+    if (ticket.commit) {
+      const t = snapTicket(ticket)
+      ticket.commit(t).then(
+        () => setDraft(null),
+        (e: unknown) => setMsg(e instanceof Error ? e.message : 'Modify failed')
+      )
+      return
+    }
     if (live) return setConfirm({ ticket: snapTicket(ticket), ltp })
     // the demo account refuses an order its margin cannot carry, like a broker
     const why = adapter.reject(ticket, ltp)

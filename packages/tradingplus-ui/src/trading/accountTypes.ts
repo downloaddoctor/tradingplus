@@ -21,6 +21,13 @@ export interface OpenItem {
   // executions of this symbol, newest first
   list: Order[]
   note?: string
+  // stop loss and target held for this position, when the account knows them
+  sl?: number
+  tp?: number
+  // sets or removes the exits of the position (undefined = none); absent when the account cannot
+  setExits?: (c: { sl?: number; tp?: number }) => Promise<void>
+  // ids of the waiting orders that act as this position's stop loss / target (drawn as its levels, not as lines)
+  exitIds?: string[]
 }
 
 // one entry of an order's activity history, as the broker reported it
@@ -39,11 +46,25 @@ export interface PendingItem {
   price: number | null
   ltp: number | null
   detail: string
+  // order product (I = intraday, D = delivery), when the source knows it
+  product?: 'I' | 'D'
+  // quantity as a number, when the source knows it (else text carries it)
+  qty?: number
   // activity history of the order, oldest first
   log?: OrderEvent[]
   cancel: () => Promise<void> | void
   // moves the waiting order to this price; only for brokers that can modify (the chart drag uses it)
-  modify?: (price: number) => Promise<void>
+  // sl / tp: a key that is present sets (or, when undefined, removes) the exit; an absent key keeps it
+  modify?: (c: {
+    price: number
+    qty: number
+    type?: 'LIMIT' | 'STOP'
+    sl?: number
+    tp?: number
+  }) => Promise<void>
+  // exits that follow the order once it fills
+  sl?: number
+  tp?: number
 }
 
 export interface ClosedItem {

@@ -89,6 +89,10 @@ export interface Ticket {
   product: 'I' | 'D'
   // set when the ticket edits this waiting paper order instead of creating a new one
   orderId?: string
+  // live edit: 'order' = a waiting order at the broker (price, qty, exits), 'position' = the open position (exits only)
+  edit?: 'order' | 'position'
+  // live edit: what the panel button runs instead of placing a new order
+  commit?: (t: Ticket) => Promise<void>
 }
 
 interface TradingState {
@@ -473,7 +477,14 @@ export function snapTicket(t: Ticket): Ticket {
   return { ...t, price: s(t.price), sl: s(t.sl), tp: s(t.tp) }
 }
 
-import { placeWithExits } from './exitLinks'
+import { placeWithExits, setOrderExits } from './exitLinks'
+
+/** Sets, changes or removes the stop loss / target that follow a waiting live order (sent after its fill by exitLinks.ts). */
+export async function setLiveOrderExits(orderId: string, t: Ticket): Promise<void> {
+  const tr = getBrokerModule(brokerOfSym(t.sym))
+  if (!tr) throw new Error('Log in to a broker to trade live')
+  await setOrderExits(tr, orderId, snapTicket(t))
+}
 
 /** Sends a real order. With stop loss or target it is a GTT order (executes as LIMIT), else a regular v3 order; a broker without exits gets a plain entry and the opposite orders after the fill (exitLinks.ts). */
 export async function placeLive(ticket: Ticket, ltp: number): Promise<void> {

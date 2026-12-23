@@ -17,6 +17,7 @@ import { positionsOf } from './positions'
 import { adjustOrders } from './splits'
 import type { Split } from './splits'
 import { ADAPTERS } from './accountAdapter'
+import { withExits } from './liveExits'
 import type { AccountAdapter, AccountCaps, AccountKind } from './accountAdapter'
 
 export type { AccountAdapter, AccountKind }
@@ -95,7 +96,7 @@ function PaperScope({ children }: { children: ReactNode }) {
 }
 // keyed by broker id where used, so the hooks of one broker never run in the slot of another
 function BrokerScope({ broker, children }: { broker: BrokerModule; children: ReactNode }) {
-  const data = broker.useData()
+  const data = withExits(broker.useData())
   const card = useBrokerCard(data, broker.id)
   return (
     <Provide kind="live" data={data} summary={summarize(data)} card={card}>
