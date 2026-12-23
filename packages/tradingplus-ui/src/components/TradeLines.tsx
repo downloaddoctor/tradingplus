@@ -244,7 +244,13 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
                 'Modify order',
                 () =>
-                  moveTo(o.id, { price: to }, () => o.modify!({ price: to, qty }))
+                  moveTo(o.id, { price: to }, () =>
+                    o.modify!({
+                      price: to,
+                      qty,
+                      type: ltp === null ? undefined : restingType(side, to, ltp)
+                    })
+                  )
                     .then(() =>
                       tradeToast({
                         kind: 'modified',

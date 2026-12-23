@@ -51,6 +51,7 @@ interface RawOrder {
   remarks?: string
   rejreason?: string | null
   fillshares?: number
+  avgprc?: number
   ordenttm?: string
   // GetLastOrderStatus code (HAR): '1111' working at the exchange, '1115' cancelled
   status?: string
@@ -62,6 +63,8 @@ interface RawTrade {
   Symbol?: string
   TradedQty?: number
   Price?: number
+  TradePrice?: number
+  AveragePrice?: number
   TradeDate?: string
   TradeId?: string
   OrderNo?: string
@@ -101,7 +104,9 @@ function event(r: RawOrder, old: RawOrder | undefined): { title: string; detail:
   if (/traded/i.test(state))
     return {
       title: side === 'Buy' ? 'Bought' : 'Sold',
-      detail: (r.fillshares || r.qty) + (r.prc ? ' @ ' + r.prc : '')
+      detail:
+        (r.fillshares || r.qty) +
+        (r.avgprc ? ' @ ' + r.avgprc : r.prctyp === 'MKT' && r.prc ? ' @ ' + r.prc : '')
     }
   if (/reject/i.test(state)) return { title: side + ' rejected', detail: r.rejreason ?? '' }
   if (/cancel|expired/i.test(state))
@@ -223,7 +228,7 @@ function toOrders(trades: RawTrade[]): Order[] {
       sym: naviaChartSym(x.ExchangeSegment, x.Symbol ?? '') ?? '',
       side: x.BuySell?.toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
       qty: x.TradedQty ?? 0,
-      price: x.Price ?? 0,
+      price: x.TradePrice || x.AveragePrice || x.Price || 0,
       time: tradeTime(x.TradeDate),
       ordno: x.OrderNo
     }))
@@ -327,7 +332,7 @@ export function useNaviaData(): AccountData {
       ltp: null,
       detail: [o.prctyp, 'Pending'].filter(Boolean).join(' · '),
       product: o.prd === 'MIS' || o.prd === 'I' ? ('I' as const) : ('D' as const),
-      modify: (c) => modifyNavia(o, c.price, c.qty),
+      modify: (c) => modifyNavia(o, c.price, c.qty, c.type),
       cancel: async () => {
         const a = naviaAccount()
         if (!a) throw new Error('Navia not logged in')
