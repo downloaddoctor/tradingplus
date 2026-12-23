@@ -18,6 +18,7 @@ import { adjustOrders } from './splits'
 import type { Split } from './splits'
 import { ADAPTERS } from './accountAdapter'
 import { withExits } from './liveExits'
+import { linkRev, subscribeLinks } from './exitLinks'
 import type { AccountAdapter, AccountCaps, AccountKind } from './accountAdapter'
 
 export type { AccountAdapter, AccountKind }
@@ -96,6 +97,8 @@ function PaperScope({ children }: { children: ReactNode }) {
 }
 // keyed by broker id where used, so the hooks of one broker never run in the slot of another
 function BrokerScope({ broker, children }: { broker: BrokerModule; children: ReactNode }) {
+  // the app-held levels change outside the broker data: redraw when a link does
+  useSyncExternalStore(subscribeLinks, linkRev)
   const raw = withExits(broker.useData(), broker.id)
   // one tap trading: modify, cancel and close send at once, like placing
   const data = useCurrentLogin()?.oneTap ? { ...raw, confirmCancel: false } : raw

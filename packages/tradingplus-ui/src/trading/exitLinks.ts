@@ -54,7 +54,13 @@ const feeds = new Map<string, () => void>()
 const readAt = new Map<string, number>(),
   lastPx = new Map<string, number>()
 
-const save = (): void => void saveKv(KEY, links)
+let rev = 0
+const subs = new Set<() => void>()
+const save = (): void => {
+  rev++
+  for (const f of subs) f()
+  void saveKv(KEY, links)
+}
 const held = (l: Link, net: number): number => (l.side === 'BUY' ? net - l.base : l.base - net)
 const newId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 const probe = (l: Link): Ticket => ({
@@ -243,6 +249,22 @@ export function moveExit(m: BrokerModule, sym: string, k: 'sl' | 'tp', price: nu
   if (hit) save()
 }
 
+/** Changes whenever a link is made, edited or ended, so the chart redraws its lines (useSyncExternalStore). */
+export const linkRev = (): number => rev
+export function subscribeLinks(f: () => void): () => void {
+  subs.add(f)
+  return () => void subs.delete(f)
+}
+
+/** The stop loss and target this app holds for a waiting entry order (none when there is no link). */
+export function orderExits(
+  broker: string,
+  orderId: string
+): { sl?: number; tp?: number } | undefined {
+  const l = links.find((x) => x.broker === broker && x.order === orderId && x.phase === 'entry')
+  return l && { sl: l.sl, tp: l.tp }
+}
+
 /** The stop loss and target this app holds for the armed position of a symbol (none when there is no link). */
 export function linkExits(broker: string, sym: string): { sl?: number; tp?: number } | undefined {
   const l = links.find((x) => x.broker === broker && x.sym === sym && x.phase === 'armed')
@@ -350,6 +372,6 @@ export async function placeWithExits(m: BrokerModule, t: Ticket, ltp: number): P
       'Cannot read your ' + m.id + ' position, so the exits cannot be tracked: send without them'
     )
   // a rejected entry throws here and leaves no link behind
-  await em.send({ ...t, sl: undefined, tp: undefined }, ltp)
-  track(m, t, base)
+  const id = await em.send({ ...t, sl: undefined, tp: undefined }, ltp)
+  track(m, t, base, t.type === 'MARKET' ? undefined : id || undefined)
 }

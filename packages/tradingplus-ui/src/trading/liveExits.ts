@@ -2,7 +2,7 @@
 // A position's exits are the waiting opposite orders beyond / below its price; a changed level modifies the old order in place (cancel and re-send only when none exists or the broker cannot modify).
 // A waiting order's exits follow it once it fills (exitLinks.ts).
 import { exitModified, placeLive, setLiveOrderExits } from './trading'
-import { linkExits, setLinkExits } from './exitLinks'
+import { linkExits, orderExits, setLinkExits } from './exitLinks'
 import type { AccountData, OpenItem, PendingItem } from './accountTypes'
 
 function exitsOf(p: OpenItem, pending: PendingItem[], broker: string): OpenItem {
@@ -66,6 +66,12 @@ function exitsOf(p: OpenItem, pending: PendingItem[], broker: string): OpenItem 
   }
 }
 
+// a waiting order whose levels the app holds shows them like an order that carries its own
+function withLink(o: PendingItem, broker: string): PendingItem {
+  const held = orderExits(broker, o.id)
+  return held ? { ...o, sl: held.sl, tp: held.tp } : o
+}
+
 function orderWithExits(o: PendingItem): PendingItem {
   const modify = o.modify
   const product = o.product
@@ -95,6 +101,6 @@ export function withExits(data: AccountData, broker: string): AccountData {
   return {
     ...data,
     open: data.open.map((p) => exitsOf(p, data.pending, broker)),
-    pending: data.pending.map(orderWithExits)
+    pending: data.pending.map((o) => orderWithExits(withLink(o, broker)))
   }
 }
