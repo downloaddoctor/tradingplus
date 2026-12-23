@@ -188,18 +188,47 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                 'Modify order',
                 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
                 'Modify order',
-                () => o.modify!({ price: to, qty }).catch(fail('Modify failed'))
+                () =>
+                  o.modify!({ price: to, qty })
+                    .then(() =>
+                      tradeToast({
+                        kind: 'modified',
+                        title: 'Order modified on',
+                        symbol,
+                        side,
+                        detail: o.name + ' at ' + formatPrice(to)
+                      })
+                    )
+                    .catch(fail('Modify failed'))
               )
             }
           : undefined,
         remove: () =>
           act('Cancel order', 'Cancel this ' + o.name + ' order?', 'Cancel order', () =>
-            Promise.resolve(o.cancel()).catch(fail('Cancel failed'))
+            Promise.resolve(o.cancel())
+              .then(() =>
+                tradeToast({
+                  kind: 'cancelled',
+                  title: 'Order cancelled on',
+                  symbol,
+                  side,
+                  detail: o.name
+                })
+              )
+              .catch(fail('Cancel failed'))
           ),
         setLevel: (k, v) =>
-          void o.modify!({ price: o.price!, qty, sl: o.sl, tp: o.tp, [k]: v }).catch(
-            fail('Modify failed')
-          )
+          void o.modify!({ price: o.price!, qty, sl: o.sl, tp: o.tp, [k]: v })
+            .then(() =>
+              tradeToast({
+                kind: 'modified',
+                title: (k === 'sl' ? 'Stop loss' : 'Take profit') + ' set on',
+                symbol,
+                side,
+                detail: o.name
+              })
+            )
+            .catch(fail('Modify failed'))
       })
     }
   }

@@ -5,6 +5,7 @@ import { Popup, PopupItem } from './Popup'
 import { Card, Timeline } from './TradeCard'
 import { pnlOf, useAccount } from '../trading/tradingLayer'
 import { Modal } from './Modal'
+import { tradeToast } from '../trading/tradeToasts'
 import type { ClosedItem, DroppedItem, OpenItem, PendingItem } from '../trading/accountTypes'
 import type { Order } from '../trading/orders'
 
@@ -81,6 +82,13 @@ function OrdersPanel({ active, onGo }: Props) {
     setCancel(null)
     try {
       await p.cancel()
+      tradeToast({
+        kind: 'cancelled',
+        title: 'Order cancelled on',
+        symbol: p.sym,
+        side: p.side ?? undefined,
+        detail: p.name
+      })
       setFailed('')
     } catch (e) {
       setFailed((e as Error).message)

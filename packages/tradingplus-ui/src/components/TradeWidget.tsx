@@ -180,7 +180,16 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
     if (ticket.commit) {
       const t = snapTicket(ticket)
       ticket.commit(t).then(
-        () => setDraft(null),
+        () => {
+          tradeToast({
+            kind: 'modified',
+            title: ticket.edit === 'position' ? 'Exits modified on' : 'Order modified on',
+            symbol,
+            side: t.side,
+            detail: t.qty + ' ' + t.type.toLowerCase()
+          })
+          setDraft(null)
+        },
         (e: unknown) => setMsg(e instanceof Error ? e.message : 'Modify failed')
       )
       return
