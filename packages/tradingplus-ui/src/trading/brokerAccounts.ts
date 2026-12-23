@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useSyncExternalStore } from 'react'
 import {
   disconnectApi,
   getBroker,
@@ -9,7 +10,7 @@ import {
   setCredential
 } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
-import { brokerName, brokerUsable, useTrading } from './trading'
+import { brokerName, brokerUsable, pickBroker, useTrading } from './trading'
 import type { Broker } from './trading'
 
 // Several logins of the same broker. The api layer keeps one credential per provider (the 'slots'); every login seen
@@ -25,6 +26,8 @@ export interface BrokerAccount {
   ident: string
   label: string
   creds: Record<string, string>
+  // real orders of this login are sent on one tap, with no confirmation
+  oneTap?: boolean
 }
 
 interface State {
@@ -32,6 +35,15 @@ interface State {
   loaded: boolean
   switchTo: (id: string) => void
   remove: (id: string) => void
+  setOneTap: (id: string, on: boolean) => void
+}
+
+/** The saved login of the shown real account (the picked broker when usable, else another), undefined when none. */
+export function useCurrentLogin(): BrokerAccount | undefined {
+  const pref = useTrading((s) => s.broker)
+  const accounts = useBrokerAccounts((s) => s.accounts)
+  const b = useSyncExternalStore(onCredentialChange, () => pickBroker(pref))
+  return b ? accounts.find((a) => a.broker === b && isCurrent(a)) : undefined
 }
 
 /** True when this saved account is the login the broker slot holds now. */
@@ -52,6 +64,7 @@ export const useBrokerAccounts = create<State>((_set, get) => ({
     for (const k of slotsOf(a.broker)) setCredential(k, a.creds[k] ?? null)
     useTrading.getState().setBroker(a.broker)
   },
+  setOneTap: (id, on) => save(get().accounts.map((x) => (x.id === id ? { ...x, oneTap: on } : x))),
   remove: (id) => {
     const a = get().accounts.find((x) => x.id === id)
     if (!a) return

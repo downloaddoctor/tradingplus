@@ -110,59 +110,96 @@ function AccountPanelBody({
                 <div className={'truncate text-sm font-semibold ' + onCard}>{card.title}</div>
                 <div className="truncate text-[11px] text-on-accent/70">{card.subtitle}</div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span
-                  className={
-                    'rounded-full bg-on-accent/18 px-2 py-0.5 text-[11px] font-semibold ' + onCard
-                  }
-                >
-                  {card.badge}
-                </span>
-                <button
-                  type="button"
-                  title="Performance"
-                  aria-label="Performance"
-                  onClick={() => setPerf(true)}
-                  className={
-                    'flex h-6 w-6 items-center justify-center rounded-full hover:brightness-125 ' +
-                    onCard +
-                    ' bg-on-accent/18'
-                  }
-                >
-                  <Icon name="trending-up" size={13} />
-                </button>
-                <div className="relative">
+              <div className="relative flex shrink-0 items-center gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={
+                      'rounded-full bg-on-accent/18 px-2 py-0.5 text-[11px] font-semibold ' + onCard
+                    }
+                  >
+                    {card.badge}
+                  </span>
                   <button
                     type="button"
-                    title="Switch account"
-                    aria-label="Switch account"
-                    onClick={() => setMenu((v) => !v)}
+                    title="Performance"
+                    aria-label="Performance"
+                    onClick={() => setPerf(true)}
                     className={
                       'flex h-6 w-6 items-center justify-center rounded-full hover:brightness-125 ' +
                       onCard +
                       ' bg-on-accent/18'
                     }
                   >
-                    <Icon name="shuffle" size={13} />
+                    <Icon name="trending-up" size={13} />
                   </button>
-                  {menu && (
-                    <Popup onClose={() => setMenu(false)} className="w-72">
-                      <PopupHeader>
-                        Switch account
-                        <button
-                          type="button"
-                          onClick={pick(() => setNewKind(true))}
-                          className="flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11px] text-on-accent hover:brightness-125"
-                        >
-                          <Icon name="plus" size={12} />
-                          New
-                        </button>
-                      </PopupHeader>
-                      <PopupSection>Accounts</PopupSection>
-                      {rows.map(accounts.item)}
-                    </Popup>
-                  )}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      title="Switch account"
+                      aria-label="Switch account"
+                      onClick={() => setMenu((v) => !v)}
+                      className={
+                        'flex h-6 w-6 items-center justify-center rounded-full hover:brightness-125 ' +
+                        onCard +
+                        ' bg-on-accent/18'
+                      }
+                    >
+                      <Icon name="shuffle" size={13} />
+                    </button>
+                    {menu && (
+                      <Popup onClose={() => setMenu(false)} className="w-72">
+                        <PopupHeader>
+                          Switch account
+                          <button
+                            type="button"
+                            onClick={pick(() => setNewKind(true))}
+                            className="flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11px] text-on-accent hover:brightness-125"
+                          >
+                            <Icon name="plus" size={12} />
+                            New
+                          </button>
+                        </PopupHeader>
+                        <PopupSection>Accounts</PopupSection>
+                        {rows.map(accounts.item)}
+                      </Popup>
+                    )}
+                  </div>
                 </div>
+                {card.oneTap && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={card.oneTap.on}
+                    aria-label="One tap trading"
+                    title={
+                      card.oneTap.on
+                        ? 'One tap trading is on: Buy and Sell send real orders at once. Turn off to confirm each order.'
+                        : 'One tap trading: send real orders of this account at once, with no confirmation'
+                    }
+                    onClick={() => card.oneTap?.set(!card.oneTap.on)}
+                    className={
+                      'absolute end-0 top-full z-[1] mt-1 flex h-6 items-center gap-1.5 rounded-full ps-2 pe-1 text-[11px] font-semibold hover:brightness-125 ' +
+                      onCard +
+                      ' bg-on-accent/18'
+                    }
+                  >
+                    One tap
+                    <span
+                      className={
+                        'relative h-4 w-7 rounded-full ' +
+                        (card.oneTap.on ? 'bg-on-accent' : 'bg-on-accent/30')
+                      }
+                    >
+                      <span
+                        className={
+                          'absolute top-0.5 h-3 w-3 rounded-full transition-all ' +
+                          (card.oneTap.on ? 'start-[14px]' : 'start-0.5 bg-on-accent')
+                        }
+                        style={card.oneTap.on ? { background: card.tone } : undefined}
+                      />
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 

@@ -62,6 +62,8 @@ interface Props {
   ticket: Ticket
   ltp: number | null
   live: boolean
+  // real account that asks to confirm: the button says Review
+  review: boolean
   patch: (p: Partial<Ticket>) => void
   setQty: (v: string) => void
   toggleLevel: (k: 'sl' | 'tp') => void
@@ -316,7 +318,7 @@ export function OrderPanel(p: Props) {
       ? 'Update exits'
       : edit
         ? 'Modify order'
-        : (live ? 'Review ' : '') + (side === 'BUY' ? 'Buy' : 'Sell')
+        : (p.review ? 'Review ' : '') + (side === 'BUY' ? 'Buy' : 'Sell')
   const problem = p.blocked ?? p.error ?? (over ? 'Not enough available margin' : null)
   const rr = ratio === null ? null : Math.min(100, (1 / (1 + ratio)) * 100)
 

@@ -3,6 +3,7 @@ import type { Broker } from './trading'
 import { liveBalance } from './brokerLayer'
 import { useTradeSettings } from './tradeSettings'
 import { groupOf, useOrders } from './ordersStore'
+import { useBrokerAccounts, useCurrentLogin } from './brokerAccounts'
 import type { AccountData } from './accountTypes'
 import type { AccountSummary } from './tradingLayer'
 
@@ -25,6 +26,8 @@ export interface AccountCard {
   // orders are matched to the chart by its key instead of its symbol
   byChart: boolean
   refresh?: () => void
+  // real accounts: send orders on one tap instead of asking to confirm each one
+  oneTap?: { on: boolean; set: (on: boolean) => void }
   funds?: { max: number; apply: (move: FundsMove, n: number) => void }
 }
 
@@ -75,6 +78,8 @@ export function usePaperCard(data: AccountData): AccountCard {
 }
 
 export function useBrokerCard(data: AccountData, broker: Broker): AccountCard {
+  const login = useCurrentLogin()
+  const setOneTap = useBrokerAccounts((s) => s.setOneTap)
   return {
     title: brokerName(broker),
     subtitle: 'Standard',
@@ -85,7 +90,8 @@ export function useBrokerCard(data: AccountData, broker: Broker): AccountCard {
     ccy: 'INR',
     canTrade: true,
     byChart: false,
-    refresh: data.refresh
+    refresh: data.refresh,
+    oneTap: login ? { on: !!login.oneTap, set: (on) => setOneTap(login.id, on) } : undefined
   }
 }
 

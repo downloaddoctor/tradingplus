@@ -18,6 +18,7 @@ import { firePriceToast } from './AlertToasts'
 import { useStore } from '../state/store'
 import { getViewport } from '../chart/viewportStore'
 import { useTradeSettings } from '../trading/tradeSettings'
+import { useCurrentLogin } from '../trading/brokerAccounts'
 import type { Side } from '../trading/paperEngine'
 import {
   snapTicket,
@@ -90,6 +91,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   const pickedBroker = useTrading((s) => s.broker)
   const imported = adapter.kind === 'imported'
   const live = adapter.caps.real
+  const confirmLive = !useCurrentLogin()?.oneTap
   const key = tradeKey(symbol)
   const ticket = draft && draft.sym === symbol ? draft : null
   const rules = useOrderRules(symbol)
@@ -196,7 +198,12 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
       )
       return
     }
-    if (live) return setConfirm({ ticket: snapTicket(ticket), ltp })
+    if (live) {
+      const c = { ticket: snapTicket(ticket), ltp }
+      // one tap: sent at once, like the demo account
+      if (!confirmLive) return void send(c)
+      return setConfirm(c)
+    }
     // the demo account refuses an order its margin cannot carry, like a broker
     const why = adapter.reject(ticket, ltp)
     if (why) return setMsg(why)
@@ -206,17 +213,17 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
     )
   }
   // sends exactly what the confirmation showed
-  const send = async () => {
-    if (!confirm || busy) return
+  const send = async (c = confirm) => {
+    if (!c || busy) return
     setBusy(true)
     try {
-      await adapter.place(confirm.ticket, confirm.ltp)
+      await adapter.place(c.ticket, c.ltp)
       tradeToast({
         kind: 'placed',
         title: 'Order sent to your broker for',
         symbol,
-        side: confirm.ticket.side,
-        detail: confirm.ticket.qty + ' ' + confirm.ticket.type.toLowerCase()
+        side: c.ticket.side,
+        detail: c.ticket.qty + ' ' + c.ticket.type.toLowerCase()
       })
       setMsg('Order sent. Check its status below.')
       setDraft(null)
@@ -285,6 +292,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
       ticket={ticket}
       ltp={ltp}
       live={live}
+      review={live && confirmLive}
       patch={patch}
       setQty={setQty}
       toggleLevel={toggleLevel}
