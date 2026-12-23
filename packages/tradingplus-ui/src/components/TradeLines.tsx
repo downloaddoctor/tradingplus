@@ -37,6 +37,19 @@ export function TradeLines(p: { viewport: Viewport; symbol: string }) {
   )
 }
 
+// what an edit was just sent as: a key that is present is the value the line shows until the broker's list agrees
+interface Pin {
+  price?: number
+  sl?: number
+  tp?: number
+}
+const sameNum = (a?: number, b?: number) =>
+  a === undefined || b === undefined ? a === b : Math.abs(a - b) < 1e-6
+const pinDone = (pin: Pin, now: { price?: number | null; sl?: number; tp?: number }) =>
+  (!('price' in pin) || sameNum(pin.price, now.price ?? undefined)) &&
+  (!('sl' in pin) || sameNum(pin.sl, now.sl)) &&
+  (!('tp' in pin) || sameNum(pin.tp, now.tp))
+
 // every account (demo, live broker, imported report) is read through the same AccountData: this view never asks which one it is
 function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: string }) {
   const { data, adapter } = useAccount()
@@ -74,6 +87,22 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
   // time of the last drag, so its closing click is ignored
   const moved = useRef(0)
   const [drag, setDrag] = useState<{ id: string; price: number } | null>(null)
+  // price a modified order was just sent to: its line stays there until the broker's list shows the same price
+  const [moving, setMoving] = useState<Record<string, Pin>>({})
+  useEffect(() => {
+    setMoving((m) => {
+      const n = { ...m }
+      let changed = false
+      for (const id of Object.keys(m)) {
+        const now = id === 'pos' ? acct : pending.find((x) => x.id === id)
+        if (!now || pinDone(m[id], now)) {
+          delete n[id]
+          changed = true
+        }
+      }
+      return changed ? n : m
+    })
+  }, [pending, acct?.sl, acct?.tp])
   const [hover, setHover] = useState<string | null>(null)
   // chip under the pointer (shows its grip and remove button)
   const [over, setOver] = useState<string | null>(null)
@@ -87,6 +116,23 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
 
   const groups: Group[] = []
 
+  const moveTo = (id: string, pin: Pin, run: () => Promise<void>) => {
+    const clear = () =>
+      setMoving((m) => {
+        const n = { ...m }
+        delete n[id]
+        return n
+      })
+    setMoving((m) => ({ ...m, [id]: { ...m[id], ...pin } }))
+    return run().then(
+      // the broker may round the price: never keep the line pinned for good
+      () => void window.setTimeout(clear, 10000),
+      (e: unknown) => {
+        clear()
+        throw e
+      }
+    )
+  }
   const hidden = new Set(acct?.exitIds ?? [])
   const fail = (what: string) => (e: unknown) =>
     firePriceToast(what + ' · ' + (e instanceof Error ? e.message : 'failed'), symbol)
@@ -96,6 +142,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
 
   if (acct && !replaying) {
     const net = acct.net
+    const posPin = moving.pos ?? {}
     const side: Side = net > 0 ? 'BUY' : 'SELL'
     const px = ltp ?? acct.ltp
     const gain = px === null ? null : (px - acct.avg) * net * acct.mult
@@ -113,8 +160,8 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       labelColor: gain === null ? undefined : gain >= 0 ? 'var(--color-up)' : 'var(--color-down)',
       price: acct.avg,
       color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-      sl: acct.sl,
-      tp: acct.tp,
+      sl: 'sl' in posPin ? posPin.sl : acct.sl,
+      tp: 'tp' in posPin ? posPin.tp : acct.tp,
       noLevels: !acct.setExits,
       remove:
         data.closeNow && px !== null
@@ -142,7 +189,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
           v === undefined ? 'Remove' : 'Set ' + name,
           async () => {
             try {
-              await acct.setExits!({ sl: acct.sl, tp: acct.tp, [k]: v })
+              await moveTo('pos', { [k]: v }, () =>
+                acct.setExits!({ sl: acct.sl, tp: acct.tp, [k]: v })
+              )
               tradeToast({
                 kind: v === undefined ? 'cancelled' : 'modified',
                 title:
@@ -169,6 +218,10 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       if (hidden.has(o.id) || mine?.orderId === o.id) continue
       const side: Side = o.side ?? 'BUY'
       const qty = o.qty ?? (Number(o.text) || 0)
+      const pin = moving[o.id] ?? {},
+        at = pin.price ?? o.price!,
+        sl = 'sl' in pin ? pin.sl : o.sl,
+        tp = 'tp' in pin ? pin.tp : o.tp
       const word = (v: number) =>
         (side === 'BUY' ? 'Buy ' : 'Sell ') +
         (ltp === null ? 'order' : restingType(side, v, ltp).toLowerCase())
@@ -176,12 +229,12 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         key: 'o:' + o.id,
         side,
         qty,
-        label: word(o.price!),
+        label: word(at),
         labelAt: word,
-        price: o.price!,
+        price: at,
         color: side === 'BUY' ? 'var(--color-accent)' : 'var(--color-down)',
-        sl: o.sl,
-        tp: o.tp,
+        sl,
+        tp,
         noLevels: !o.modify || !adapter.exits(symbol),
         move: o.modify
           ? (v) => {
@@ -191,7 +244,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
                 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
                 'Modify order',
                 () =>
-                  o.modify!({ price: to, qty })
+                  moveTo(o.id, { price: to }, () => o.modify!({ price: to, qty }))
                     .then(() =>
                       tradeToast({
                         kind: 'modified',
@@ -222,7 +275,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
               .catch(fail('Cancel failed'))
           ),
         setLevel: (k, v) =>
-          void o.modify!({ price: o.price!, qty, sl: o.sl, tp: o.tp, [k]: v })
+          void moveTo(o.id, { [k]: v }, () => o.modify!({ price: at, qty, sl, tp, [k]: v }))
             .then(() =>
               tradeToast({
                 kind: 'modified',
@@ -360,7 +413,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         before: { sl: exits?.sl, tp: exits?.tp },
         commit: async (t) => {
           if (!acct.setExits) throw new Error('This account cannot change exits')
-          await acct.setExits({ sl: t.sl, tp: t.tp })
+          await moveTo('pos', { sl: t.sl, tp: t.tp }, () => acct.setExits!({ sl: t.sl, tp: t.tp }))
         }
       })
       return
@@ -387,13 +440,15 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         tp: o.tp
       },
       commit: (t) =>
-        modify({
-          price: t.price ?? o.price!,
-          qty: Math.round(t.qty * unit * 1e8) / 1e8,
-          type: t.type === 'MARKET' ? undefined : t.type,
-          sl: t.sl,
-          tp: t.tp
-        })
+        moveTo(o.id, { price: t.price ?? o.price!, sl: t.sl, tp: t.tp }, () =>
+          modify({
+            price: t.price ?? o.price!,
+            qty: Math.round(t.qty * unit * 1e8) / 1e8,
+            type: t.type === 'MARKET' ? undefined : t.type,
+            sl: t.sl,
+            tp: t.tp
+          })
+        )
     })
   }
   const priceAt = (e: PointerEvent) => {
