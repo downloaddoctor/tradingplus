@@ -55,8 +55,7 @@ function restingPrice(
 
 function check(t: Ticket, ltp: number | null, live: boolean, rules: OrderRules): string | null {
   if (ltp === null) return 'Waiting for a price'
-  if (!(t.qty > 0) || (live && !Number.isInteger(t.qty)))
-    return live ? 'Quantity must be a whole number' : 'Enter a quantity'
+  if (!(t.qty > 0) || !Number.isInteger(t.qty)) return 'Quantity must be a whole number'
   if (t.type !== 'MARKET' && !(t.price! > 0)) return 'Enter a price'
   // exchange limits apply to Indian instruments; other demo symbols may trade fractions
   const broken = isIndianSym(t.sym)
@@ -94,7 +93,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   const key = tradeKey(symbol)
   const ticket = draft && draft.sym === symbol ? draft : null
   const rules = useOrderRules(symbol)
-  // smallest order size: one lot (0.01 for crypto, 1 for whole-unit instruments)
+  // smallest order size: one lot, always a whole number of units
   const minQty = rules.lot
 
   // a contract traded in lots starts at one lot, not at the default quantity
@@ -150,7 +149,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
       sym: symbol,
       side,
       type: ticket?.type ?? 'MARKET',
-      qty: Math.max(Number(qty) || 0, minQty),
+      qty: Math.max(Math.round(Number(qty)) || 0, minQty),
       price: restingPrice(
         side,
         ticket?.type ?? 'MARKET',

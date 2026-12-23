@@ -103,8 +103,8 @@ export function OrderPanel(p: Props) {
       ? 'intraday'
       : 'delivery'
   const brokerage = useTradeSettings((s) => s.brokerage)
-  const whole = live || indian
-  // smallest order size and step: one lot (0.01 for crypto, 1 for whole-unit instruments)
+  const whole = true
+  // smallest order size and step: one lot, always a whole number of units
   const minQty = rules.lot
   const ref = ticket.type === 'MARKET' ? ltp : (ticket.price ?? null)
   const qty = ticket.qty
