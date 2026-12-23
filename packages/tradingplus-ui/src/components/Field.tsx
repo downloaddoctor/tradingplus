@@ -79,7 +79,9 @@ export function stepKeys(
   step: number,
   set: (v: string) => void,
   // prices: land on the tick grid (an off-grid value first moves to the next tick in that direction)
-  snap = false
+  snap = false,
+  // lowest value the arrow keys reach
+  min = 0
 ) {
   return (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
@@ -92,7 +94,7 @@ export function stepKeys(
       const k = cur / step
       next = (up ? Math.floor(k + 1e-9) + n : Math.ceil(k - 1e-9) - n) * step
     } else next = cur + (up ? step : -step) * n
-    set(String(Math.max(0, Number(next.toFixed(8)))))
+    set(String(Math.max(min, Number(next.toFixed(8)))))
   }
 }
 

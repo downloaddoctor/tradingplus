@@ -502,7 +502,7 @@ export function useOrderRules(sym: string): OrderRules {
   const i = got?.sym === sym ? got.info : null
   return {
     tick: liveTick(sym),
-    lot: i?.lotSize ?? 1,
+    lot: i?.lotSize ?? ((i?.type ?? '').toUpperCase().includes('CRYPTO') ? 0.01 : 1),
     maxQty: i?.freezeQty,
     minPrice: i?.minPrice,
     maxPrice: i?.maxPrice

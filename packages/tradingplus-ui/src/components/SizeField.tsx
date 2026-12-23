@@ -29,6 +29,10 @@ interface Props {
   whole: boolean
   // units added by one arrow key press (the lot size)
   step: number
+  // smallest order size (the lot)
+  min: number
+  // the field was left: the caller puts an empty or too small size back to the minimum
+  onCommit: () => void
   over: boolean
   onQty: (q: number) => void
   onUnitsText: (v: string) => void
@@ -98,7 +102,7 @@ export function SizeField(p: Props) {
     if (k === null || !(v >= 0)) return
     const q = v / k
     // rounded down so 100% never exceeds the available margin
-    p.onQty(p.whole ? Math.floor(q + 1e-6) : Math.floor(q * 1000 + 1e-6) / 1000)
+    p.onQty(q)
   }
 
   const pick = (m: Mode) => {
@@ -162,10 +166,19 @@ export function SizeField(p: Props) {
           aria-label={name(primary)}
           value={text ?? plain(primary)}
           onFocus={() => setText(plain(primary))}
-          onBlur={() => setText(null)}
+          onBlur={() => {
+            setText(null)
+            p.onCommit()
+          }}
           onChange={(e) => edit(e.target.value)}
           disabled={p.locked}
-          onKeyDown={stepKeys(text ?? plain(primary), primary === 'units' ? p.step : 1, edit)}
+          onKeyDown={stepKeys(
+            text ?? plain(primary),
+            primary === 'units' ? p.step : 1,
+            edit,
+            false,
+            primary === 'units' ? p.min : 0
+          )}
         />
         <button
           type="button"

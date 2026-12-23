@@ -104,6 +104,8 @@ export function OrderPanel(p: Props) {
       : 'delivery'
   const brokerage = useTradeSettings((s) => s.brokerage)
   const whole = live || indian
+  // smallest order size and step: one lot (0.01 for crypto, 1 for whole-unit instruments)
+  const minQty = rules.lot
   const ref = ticket.type === 'MARKET' ? ltp : (ticket.price ?? null)
   const qty = ticket.qty
   const value = ref !== null && Number.isFinite(qty) ? qty * ref : null
@@ -161,8 +163,9 @@ export function OrderPanel(p: Props) {
       : null
 
   const setQ = (n: number) => {
-    // whole lots only, rounded down
-    const q = indian && rules.lot > 1 ? Math.floor(n / rules.lot) * rules.lot : n
+    // whole lots only, rounded down, never below one lot
+    const lots = Number.isFinite(n) ? Math.max(1, Math.floor(n / minQty + 1e-9)) : 1
+    const q = Math.round(lots * minQty * 1e8) / 1e8
     p.setQty(String(q))
     p.patch({ qty: q })
   }
@@ -170,7 +173,7 @@ export function OrderPanel(p: Props) {
     if (!ref || !(m >= 0)) return
     const q = (m * lev) / ref
     // rounded down so 100% never exceeds the available margin
-    setQ(whole ? Math.floor(q) : Math.floor(q * 1000 + 1e-6) / 1000)
+    setQ(q)
   }
   const ticksOf = (k: 'sl' | 'tp') => {
     const v = ticket[k]
@@ -418,7 +421,11 @@ export function OrderPanel(p: Props) {
           available={available}
           live={live}
           whole={whole}
-          step={indian ? rules.lot : 1}
+          step={minQty}
+          min={minQty}
+          onCommit={() => {
+            setQ(qty)
+          }}
           over={over}
           onQty={setQ}
           onUnitsText={(v) => {

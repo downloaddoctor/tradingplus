@@ -94,13 +94,14 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   const key = tradeKey(symbol)
   const ticket = draft && draft.sym === symbol ? draft : null
   const rules = useOrderRules(symbol)
+  // smallest order size: one lot (0.01 for crypto, 1 for whole-unit instruments)
+  const minQty = rules.lot
 
   // a contract traded in lots starts at one lot, not at the default quantity
   useEffect(() => {
     const d = useTrading.getState().draft
-    if (d && d.sym === symbol && rules.lot > 1 && d.qty < rules.lot)
-      setDraft({ ...d, qty: rules.lot })
-  }, [symbol, rules.lot, !!ticket, setDraft])
+    if (d && d.sym === symbol && d.qty < minQty) setDraft({ ...d, qty: minQty })
+  }, [symbol, minQty, !!ticket, setDraft])
 
   useEffect(() => {
     setDraft(null)
@@ -149,7 +150,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
       sym: symbol,
       side,
       type: ticket?.type ?? 'MARKET',
-      qty: Number(qty),
+      qty: Math.max(Number(qty) || 0, minQty),
       price: restingPrice(
         side,
         ticket?.type ?? 'MARKET',
