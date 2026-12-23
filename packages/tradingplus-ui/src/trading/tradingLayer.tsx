@@ -1,4 +1,4 @@
-import { createContext, useContext, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { onCredentialChange } from '@tradingplus/data-adapters'
 import './brokers'
 import { getBrokerModule, listBrokerModules } from './brokers/registry'
@@ -18,7 +18,7 @@ import { adjustOrders } from './splits'
 import type { Split } from './splits'
 import { ADAPTERS } from './accountAdapter'
 import { withExits } from './liveExits'
-import { linkRev, subscribeLinks } from './exitLinks'
+import { linkRev, resumeExitLinks, subscribeLinks } from './exitLinks'
 import type { AccountAdapter, AccountCaps, AccountKind } from './accountAdapter'
 
 export type { AccountAdapter, AccountKind }
@@ -99,6 +99,10 @@ function PaperScope({ children }: { children: ReactNode }) {
 function BrokerScope({ broker, children }: { broker: BrokerModule; children: ReactNode }) {
   // the app-held levels change outside the broker data: redraw when a link does
   useSyncExternalStore(subscribeLinks, linkRev)
+  // the saved links are read once the app is up, so a reload keeps the stop loss / target of waiting orders and positions
+  useEffect(() => {
+    void resumeExitLinks()
+  }, [])
   const raw = withExits(broker.useData(), broker.id)
   // one tap trading: modify, cancel and close send at once, like placing
   const data = useCurrentLogin()?.oneTap ? { ...raw, confirmCancel: false } : raw
