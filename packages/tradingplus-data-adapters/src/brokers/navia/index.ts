@@ -431,11 +431,47 @@ export async function naviaFunds(login?: Record<string, string>): Promise<NaviaF
   }
 }
 
+// NSE derivative row of the search (type NSEDER): id 'NFO:<label>:<token>', the candle and socket key is NSE_EQD_<token>
+function naviaDerivative(h: NaviaHit) {
+  const token = h.data?.NCNToken ?? 0
+  if (h.type !== 'NSEDER' || !h.label || !(token > 0)) return null
+  return {
+    id: 'NFO:' + h.label + ':' + token,
+    label: h.label,
+    name: h.label,
+    exchange: 'NFO',
+    type: String(h.data?.NCNInstrumentName).startsWith('FUT') ? 'FUTURE' : 'OPTION'
+  }
+}
+
+// The search reply carries no index rows; the web client names an index IND_<NAME>, which candles and the socket both take (only Nifty 50 is confirmed)
+function naviaIndexHits(
+  term: string
+): Array<{ id: string; label: string; name?: string; exchange: string; type: string }> {
+  const t = term.toLowerCase().replace(/\s+/g, ' ')
+  if (t.length < 3 || !'nifty 50'.startsWith(t)) return []
+  return [
+    {
+      id: 'IDX:NIFTY_50',
+      label: 'NIFTY 50',
+      name: 'Nifty 50 index',
+      exchange: 'NSE',
+      type: 'INDEX'
+    }
+  ]
+}
+
 interface NaviaHit {
   label?: string
   type?: string
   symtype?: string
-  data?: { SCCompanyName?: string; NSCToken?: number; BSCScripCode?: number }
+  data?: {
+    SCCompanyName?: string
+    NSCToken?: number
+    BSCScripCode?: number
+    NCNToken?: number
+    NCNInstrumentName?: string
+  }
 }
 
 /** Navia symbol search, NSE equity only (what placeNavia can trade). id is the Navia trading symbol 'RVNL-EQ'. */
@@ -450,9 +486,14 @@ export async function naviaSearch(
     signal,
     query: { ucc: naviaAccount()?.uid }
   })
-  const out = []
+  const out = naviaIndexHits(term)
   for (const h of Array.isArray(hits) ? hits : []) {
     // BSE equity: id 'BSE:<label>:<scrip code>', the candle and socket key is BSE_EQ_<scrip code>
+    const der = naviaDerivative(h)
+    if (der) {
+      out.push(der)
+      continue
+    }
     const code = h.data?.BSCScripCode ?? 0
     if (h.type === 'BSE' && h.symtype === 'EQ' && h.label && code > 0) {
       out.push({
@@ -480,7 +521,13 @@ export async function naviaSearch(
 
 // display name of a Navia id: 'RVNL-EQ:9552' -> 'RVNL', 'BSE:ADANIGREEN-A:541450' -> 'ADANIGREEN'
 const naviaLabel = (s: string): string =>
-  s.startsWith('BSE:') ? s.split(':')[1].replace(/-[A-Z]{1,2}$/, '') : s.replace(/-EQ(:\d+)?$/, '')
+  s.startsWith('IDX:')
+    ? s.slice(4).replace(/_/g, ' ')
+    : s.startsWith('NFO:')
+      ? s.split(':')[1]
+      : s.startsWith('BSE:')
+        ? s.split(':')[1].replace(/-[A-Z]{1,2}$/, '')
+        : s.replace(/-EQ(:\d+)?$/, '')
 
 // Exchange token of a trading symbol ('RVNL-EQ' -> '9552'), read once from the search reply (data.NSCToken); the candle and
 // socket hosts name a stock NSE_EQ_<token>
@@ -489,6 +536,9 @@ function naviaToken(sym: string): Promise<string> {
   // a search id carries its token ('RVNL-EQ:9552'): no lookup needed
   const own = /:(\d+)$/.exec(sym)
   const bse = /^BSE:.*:(\d+)$/.exec(sym)
+  const nfo = /^NFO:.*:(\d+)$/.exec(sym)
+  if (sym.startsWith('IDX:')) return Promise.resolve('IND_' + sym.slice(4))
+  if (nfo) return Promise.resolve('NSE_EQD_' + nfo[1])
   if (bse) return Promise.resolve('BSE_EQ_' + bse[1])
   if (own) return Promise.resolve('NSE_EQ_' + own[1])
   let p = tokens.get(sym)
@@ -535,7 +585,10 @@ export const navia: DataProvider = {
   symbols: [],
   labelOf: naviaLabel,
   // 'RVNL-EQ:9552' is 'RVNL-EQ'; a BSE id needs its scrip code
-  keyOf: (s) => (s.startsWith('BSE:') ? s : s.replace(/:\d+$/, '')),
+  keyOf: (s) =>
+    s.startsWith('BSE:') || s.startsWith('NFO:') || s.startsWith('IDX:')
+      ? s
+      : s.replace(/:\d+$/, ''),
   fetchBars: async (r) => fetchNaviaBars(await naviaToken(r.symbol), r),
   nativeInterval: naviaStep,
   quotes: async (symbols, signal) => {
@@ -550,8 +603,16 @@ export const navia: DataProvider = {
   },
   info: async (s) => {
     // 'NSE_EQ_9552' -> exchange NSE, token 9552
-    const [exchange, , token] = (await naviaToken(s)).split('_')
-    return { type: 'EQUITY', exchange, open: istOpen(), ...(await naviaLimitsOf(exchange, token)) }
+    const key = await naviaToken(s)
+    if (key.startsWith('IND_')) return { type: 'INDEX', exchange: 'NSE', open: istOpen() }
+    const [ex, seg, token] = key.split('_')
+    const exchange = seg === 'EQD' ? 'NFO' : ex
+    return {
+      type: seg === 'EQD' ? 'OPTION' : 'EQUITY',
+      exchange,
+      open: istOpen(),
+      ...(await naviaLimitsOf(exchange, token))
+    }
   },
   live: {
     kind: 'ticks',
