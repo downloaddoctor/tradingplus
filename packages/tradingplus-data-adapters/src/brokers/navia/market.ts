@@ -119,6 +119,10 @@ let closeHub: (() => void) | null = null
 let hubWs: WebSocket | null = null
 let ready = false
 let hubUp = false
+// last frame seen on the hub; a silent hub is asked again (CLEAR SYMBOLS, then the keys) after QUIET_MS
+const QUIET_MS = 5000
+let lastData = 0
+let watchdog: ReturnType<typeof setInterval> | undefined
 
 function sendKeys(): void {
   const s = hubWs
@@ -144,6 +148,7 @@ function hubMessage(data: string | ArrayBuffer): boolean {
     return false
   }
   if (!d.startsWith('42')) return false
+  lastData = Date.now()
   const m = JSON.parse(d.slice(2)) as [string, unknown]
   if (m[0] !== 'LTP' || typeof m[1] !== 'string') return false
   // 'NSE_EQ_9552 0 ltp ltp qty istTime vol <sign> <abs change %> ...': type 0 = trade
@@ -162,6 +167,12 @@ function hubMessage(data: string | ArrayBuffer): boolean {
 function retain(): void {
   users++
   if (closeHub) return
+  lastData = Date.now()
+  watchdog = setInterval(() => {
+    if (!ready || !subs.size || Date.now() - lastData < QUIET_MS) return
+    lastData = Date.now()
+    sendKeys()
+  }, 1000)
   closeHub = openSocket({
     url: () => wsTarget('navia', '/socket.io/?EIO=4&transport=websocket'),
     hello: (s) => {
@@ -183,6 +194,8 @@ function release(): void {
   const c = closeHub
   closeHub = null
   c()
+  clearInterval(watchdog)
+  watchdog = undefined
   // a closed hub gets no more ticks, so a kept last trade would go stale
   lastTick.clear()
   hubWs = null
