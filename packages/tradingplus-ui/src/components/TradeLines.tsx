@@ -14,6 +14,7 @@ import { tradeToast } from '../trading/tradeToasts'
 import { symKey } from '../trading/orders'
 import { useScenePaint } from './SceneCanvas'
 import { useTradeSettings } from '../trading/tradeSettings'
+import { nameOf } from '../trading/format'
 import { local } from '../data'
 
 import { LEVELS, BOX_H, TIP, GRIP, TAG_W, CHIP_KEY, readChipX, cell, sum } from './tradeLinesLayout'
@@ -50,7 +51,10 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
   const mine = draft && draft.sym === symbol ? draft : null
   const importedKey = symKey(symbol.slice(symbol.indexOf(':') + 1))
   const sameSym = (s: string) =>
-    s === symbol || s === importedKey || instrumentKey(s) === instrumentKey(symbol)
+    s === symbol ||
+    s === importedKey ||
+    instrumentKey(s) === instrumentKey(symbol) ||
+    (!s.startsWith('#') && nameOf(s) === nameOf(symbol))
   const acct = data.open.find((x) => sameSym(x.sym) && Math.abs(x.net) > 1e-6)
   const pending = data.pending.filter((x) => sameSym(x.sym) && x.price !== null)
   const ltp = usePrice(acct || mine || pending.length ? symbol : null)
