@@ -1,16 +1,13 @@
 import { useState } from 'react'
 import { brokerName as nameOf, pickBroker, useTrading } from '../trading/trading'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
+import { trimmed as fmt } from '../trading/format'
 import { Icon } from './Icon'
 import { ProviderIcon } from './ProviderIcon'
-import { Popup, PopupDivider, PopupItem, PopupSection } from './Popup'
-import { NewAccountFlow } from './NewAccountFlow'
-import { useAccountItems } from './useAccountItems'
-import { useAccountRows } from './useAccountRows'
+import { AccountMenu } from './AccountMenu'
 
 const brokerId = () => pickBroker(useTrading.getState().broker)
 const brokerName = () => nameOf(brokerId())
-import { trimmed as fmt } from '../trading/format'
 
 const badge = (letter: string, tone: string, size: string) => (
   <span
@@ -24,52 +21,32 @@ const badge = (letter: string, tone: string, size: string) => (
   </span>
 )
 
-const Stat = ({ value, label }: { value: string | number; label: string }) => (
-  <div>
-    <div className="font-mono text-xs text-strong">{value}</div>
-    <div className="text-[10px] text-muted">{label}</div>
-  </div>
-)
-
-// the same three figures for any account: the account card already holds its balance
-function Stats() {
-  const { data, card } = useAccount()
-  return (
-    <div className="grid grid-cols-3 gap-1 text-center">
-      <Stat value={card.figure === undefined ? '--' : fmt(card.figure)} label={card.figureLabel} />
-      <Stat value={data.open.length} label="Positions" />
-      <Stat value={data.pending.length} label="Orders" />
-    </div>
-  )
-}
-
-// balance of the shown account, read from its account card (needs AccountScope)
-function PillFigure() {
+// name and balance of the shown account, read from its account card (needs AccountScope); the name hides on narrow bars
+function PillText({ name }: { name: string }) {
   const { card } = useAccount()
   return (
-    <span className="font-mono text-[11px] text-fg2">
-      {card.figure === undefined ? '--' : fmt(card.figure)}
+    <span className="flex min-w-0 items-baseline gap-1.5 leading-none">
+      <span className="max-w-24 truncate text-[11px] text-muted max-xl:hidden">{name}</span>
+      <span className="font-mono text-xs font-semibold text-strong">
+        {card.figure === undefined ? '--' : fmt(card.figure)}
+      </span>
     </span>
   )
 }
 
 const SIDE_BTN =
-  'h-7 px-3.5 text-xs font-semibold text-on-accent transition hover:brightness-110 active:brightness-95'
+  'h-7 rounded-md border px-3 text-xs font-semibold transition-colors active:scale-95'
 
 /**
- * TopBar trading control: Sell and Buy buttons, then the account chip (badge, name over balance).
- * The chip opens the account menu (the same list of demo and real accounts as the accounts panel).
+ * TopBar trading control: tinted Sell and Buy buttons, then the account pill (avatar, name and balance, chevron).
+ * A real account shows a green dot on its avatar. The pill opens the same Switch account menu as AccountPanel.
  */
 export function TradeMenu() {
   const [open, setOpen] = useState(false)
-  const [adding, setAdding] = useState(false)
   const kind = useActiveKind()
   const demoName = useTrading((s) => s.accounts.find((a) => a.id === s.activeId)?.name ?? 'Demo')
-  const rows = useAccountRows(open)
   const live = kind === 'live'
-  const close = () => setOpen(false)
-  const accounts = useAccountItems(rows, close)
-  const name = rows.find((r) => r.active)?.name ?? (live ? brokerName() : demoName)
+  const name = live ? brokerName() : demoName
 
   const trade = (side: 'SELL' | 'BUY') => (
     <button
@@ -78,7 +55,12 @@ export function TradeMenu() {
       onClick={() =>
         window.dispatchEvent(new CustomEvent('tradingplus:open-order', { detail: side }))
       }
-      className={SIDE_BTN + (side === 'BUY' ? ' bg-accent' : ' bg-down')}
+      className={
+        SIDE_BTN +
+        (side === 'BUY'
+          ? ' border-accent/40 bg-accent/10 text-accent hover:bg-accent hover:text-on-accent'
+          : ' border-down/40 bg-down/10 text-down hover:bg-down hover:text-on-accent')
+      }
     >
       {side === 'BUY' ? 'Buy' : 'Sell'}
     </button>
@@ -86,25 +68,33 @@ export function TradeMenu() {
 
   return (
     <div className="relative flex items-center gap-2">
-      <div className="flex h-7 gap-px overflow-hidden rounded-md">
+      <div className="flex items-center gap-1">
         {trade('SELL')}
         {trade('BUY')}
+        <span className="mx-1 h-4 w-px bg-border" />
       </div>
       <button
         type="button"
-        title={'Account (' + (live ? brokerName() : 'Demo') + ')'}
+        title={'Switch account (' + (live ? brokerName() : 'Demo') + ')'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-7 items-center gap-1.5 rounded-md bg-raised pl-1 pr-2 text-xs transition-colors hover:bg-border"
+        className="flex h-7 items-center gap-2 rounded-md py-1 pl-1 pr-1.5 text-xs transition-colors hover:bg-raised"
       >
-        {live && brokerId() ? (
-          <ProviderIcon id={brokerId() as string} name={brokerName()} size={20} />
-        ) : (
-          badge('D', 'var(--color-accent)', 'h-5 w-5')
-        )}
-        <span className="max-w-24 truncate font-semibold text-strong max-xl:hidden">{name}</span>
+        <span className="relative flex shrink-0">
+          {live && brokerId() ? (
+            <ProviderIcon id={brokerId() as string} name={brokerName()} size={20} />
+          ) : (
+            badge('D', 'var(--color-accent)', 'h-5 w-5')
+          )}
+          {live && (
+            <span
+              className="absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-bg"
+              style={{ background: 'var(--color-up)' }}
+            />
+          )}
+        </span>
         <AccountScope kind={live ? 'live' : 'paper'}>
-          <PillFigure />
+          <PillText name={name} />
         </AccountScope>
         <Icon
           name="chevron-down"
@@ -113,36 +103,11 @@ export function TradeMenu() {
           style={{ transform: open ? 'rotate(180deg)' : undefined }}
         />
       </button>
-      {open && (
-        <Popup onClose={close} className="end-0 top-full z-[var(--z-menu)] mt-1 w-64">
-          <div className="m-1 space-y-2 rounded-lg bg-raised p-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] text-fg2">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: live ? 'var(--color-up)' : 'var(--color-accent)' }}
-              />
-              {live ? 'Real account · ' + brokerName() : 'Demo account · ' + demoName}
-            </div>
-            <AccountScope kind={live ? 'live' : 'paper'}>
-              <Stats />
-            </AccountScope>
-          </div>
-          <PopupSection>Accounts</PopupSection>
-          {rows.filter((r) => r.kind !== 'imported').map(accounts.item)}
-          <PopupDivider />
-          <PopupItem
-            icon={<Icon name="plus" size={16} />}
-            onClick={() => {
-              close()
-              setAdding(true)
-            }}
-          >
-            New account...
-          </PopupItem>
-        </Popup>
-      )}
-      {accounts.dialogs}
-      {adding && <NewAccountFlow onClose={() => setAdding(false)} />}
+      <AccountMenu
+        open={open}
+        onClose={() => setOpen(false)}
+        className="end-0 top-full z-[var(--z-menu)] mt-1 w-72"
+      />
     </div>
   )
 }

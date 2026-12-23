@@ -1,17 +1,16 @@
 import { useState } from 'react'
 
 import { NumberField } from './Field'
-import { NewAccountFlow } from './NewAccountFlow'
+import { AccountMenu } from './AccountMenu'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
 import { AccountOrders, AccountPerformance } from './OrdersPanel'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
 import type { FundsMove } from '../trading/accountCards'
 import { amount, ccyOf } from './TradeCard'
-import { Popup, PopupHeader, PopupSection } from './Popup'
+
 import { OPEN_ORDER_EVENT } from './TradeWidget'
-import { useAccountRows } from './useAccountRows'
-import { useAccountItems } from './useAccountItems'
+
 import type { Order } from '../trading/orders'
 
 const onCard = 'text-on-accent'
@@ -41,18 +40,13 @@ function AccountPanelBody({
   const [perf, setPerf] = useState(false)
   const [funds, setFunds] = useState<FundsMove | null>(null)
   const [value, setValue] = useState('')
-  const [newKind, setNewKind] = useState(false)
 
-  const rows = useAccountRows(menu)
   const { card } = useAccount()
 
   const ccy = card.ccy ?? ccyOf(card.ccyFrom ?? symbol)
   const n = Number(value)
   const valid = n > 0 && (funds !== 'withdraw' || n <= (card.funds?.max ?? 0))
-  const pick = (fn: () => void) => () => {
-    setMenu(false)
-    fn()
-  }
+
   const openFunds = (f: FundsMove) => {
     setValue('')
     setFunds(f)
@@ -78,8 +72,6 @@ function AccountPanelBody({
       {label}
     </button>
   )
-
-  const accounts = useAccountItems(rows, () => setMenu(false), card.figure)
 
   return (
     <div className="scroll-area flex min-h-0 flex-1 flex-col overflow-y-auto !py-0">
@@ -146,23 +138,13 @@ function AccountPanelBody({
                     >
                       <Icon name="shuffle" size={13} />
                     </button>
-                    {menu && (
-                      <Popup onClose={() => setMenu(false)} className="w-72">
-                        <PopupHeader>
-                          Switch account
-                          <button
-                            type="button"
-                            onClick={pick(() => setNewKind(true))}
-                            className="flex items-center gap-1 rounded-md bg-accent px-2 py-1 text-[11px] text-on-accent hover:brightness-125"
-                          >
-                            <Icon name="plus" size={12} />
-                            New
-                          </button>
-                        </PopupHeader>
-                        <PopupSection>Accounts</PopupSection>
-                        {rows.map(accounts.item)}
-                      </Popup>
-                    )}
+                    <AccountMenu
+                      open={menu}
+                      onClose={() => setMenu(false)}
+                      className="w-72"
+                      shown={card.figure}
+                      ccy={ccy}
+                    />
                   </div>
                 </div>
                 {card.oneTap && (
@@ -222,7 +204,6 @@ function AccountPanelBody({
                   </button>
                 )}
               </div>
-              {newKind && <NewAccountFlow onClose={() => setNewKind(false)} ccy={ccy} />}
             </div>
 
             <div className="flex justify-end gap-1.5">
@@ -243,7 +224,6 @@ function AccountPanelBody({
         <AccountOrders active={card.byChart ? chartKey : symbol} onGo={onGo} />
       </div>
 
-      {accounts.dialogs}
       {perf && <AccountPerformance onClose={() => setPerf(false)} />}
       {funds && (
         <Modal

@@ -33,11 +33,12 @@ export function useAccountItems(rows: AccountRow[], close: () => void, shown?: n
         key={r.id}
         active={r.active}
         className={
-          r.settings && r.remove
+          '!py-2 ' +
+          (r.settings && r.remove
             ? '!pe-2 max-md:!pe-16'
             : r.settings || r.remove
               ? '!pe-2 max-md:!pe-10'
-              : ''
+              : '')
         }
         icon={
           <span
