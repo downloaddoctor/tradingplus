@@ -26,11 +26,14 @@ const DEBOUNCE_MS = 300
 
 // futures group by the underlying symbol (the letters before the first digit, space, = or !), everything else by name
 const groupName = (h: Hit): string =>
-  (h.type === 'FUTURE' ? (/^[A-Za-z&]+/.exec(h.label)?.[0] ?? h.label) : (h.name ?? h.label))
+  (h.type === 'FUTURE' || h.type === 'OPTION'
+    ? (/^[A-Za-z&]+/.exec(h.label)?.[0] ?? h.label)
+    : (h.name ?? h.label)
+  )
     .trim()
     .toLowerCase()
 
-const CATS = ['All', 'Stocks', 'Funds', 'Futures', 'Forex', 'Crypto', 'Indices'] as const
+const CATS = ['All', 'Stocks', 'Funds', 'Futures', 'Options', 'Forex', 'Crypto', 'Indices'] as const
 type Cat = (typeof CATS)[number]
 
 const TYPE_CAT: Record<string, Cat> = {
@@ -38,6 +41,7 @@ const TYPE_CAT: Record<string, Cat> = {
   ETF: 'Funds',
   MUTUALFUND: 'Funds',
   FUTURE: 'Futures',
+  OPTION: 'Options',
   CURRENCY: 'Forex',
   CRYPTOCURRENCY: 'Crypto',
   INDEX: 'Indices'
@@ -48,6 +52,7 @@ const TYPE_TAG: Record<string, string> = {
   ETF: 'FUND',
   MUTUALFUND: 'FUND',
   FUTURE: 'FUTURES',
+  OPTION: 'OPTION',
   CURRENCY: 'FOREX',
   CRYPTOCURRENCY: 'SPOT CRYPTO',
   INDEX: 'INDEX'

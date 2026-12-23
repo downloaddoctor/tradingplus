@@ -248,7 +248,7 @@ src/components/ — one file per UI piece plus use*.ts hooks; shared registries 
  SyncDevices.tsx — Devices list (state, settings, Disconnect or Connect, peer layouts View, SyncCopy; polls peer layouts every 4 s, 30 s over REST) and PeerSettings (mode all, public, custom, sections, templates)
  SyncCopy.tsx — copy candles or the AI model from a linked device (syncBulk), optional imported files, progress and Cancel
  SyncBadge.tsx — badge on the sync icon: link requests in red, else devices found
- SymbolSearch.tsx — symbol search modal over market.search (debounce 300 ms): category chips, results grouped per provider and instrument with +N listings, watchlist star, arrow keys and Enter; props action open or add
+ SymbolSearch.tsx — symbol search modal over market.search (debounce 300 ms): category chips (All, Stocks, Funds, Futures, Options, Forex, Crypto, Indices), futures and options group by underlying, results grouped per provider and instrument with +N listings, watchlist star, arrow keys and Enter; props action open or add
  SubPaneLegend.tsx — legend row of one sub pane (ConsoleScriptRow or ScriptIndRow) with values at the crosshair bar
  SubPane.tsx — separate pane for overlay=false scripts: own plot and price scene regions, own y range with wheel and drag scaling (yz), resizable height, fills, bgcolor bands, shapes, hlines, replay cut line; pans and zooms the shared time viewport
  TopBar.tsx — top bar: symbol search button (typing a letter opens SymbolSearch, a digit opens IntervalDialog), DataDialog (event DATA_SOURCES_EVENT), LayoutMenu, favourite interval tabs and interval menu, chart type, indicators menu (stock indicators are script indicators), undo and redo, Replay, TradeMenu, fullscreen
