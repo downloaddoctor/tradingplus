@@ -239,6 +239,11 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         move: o.modify
           ? (v) => {
               const to = snapPrice(symbol, v)
+              if (data.noStops && ltp !== null && restingType(side, to, ltp) === 'STOP')
+                return firePriceToast(
+                  'Stop orders are not allowed on this account · only market or limit orders',
+                  symbol
+                )
               act(
                 'Modify order',
                 'Move this ' + o.name + ' order to ' + formatPrice(to) + '?',
@@ -440,15 +445,19 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         tp: o.tp
       },
       commit: (t) =>
-        moveTo(o.id, { price: t.price ?? o.price!, sl: t.sl, tp: t.tp }, () =>
-          modify({
-            price: t.price ?? o.price!,
-            qty: Math.round(t.qty * unit * 1e8) / 1e8,
-            type: t.type === 'MARKET' ? undefined : t.type,
-            sl: t.sl,
-            tp: t.tp
-          })
-        )
+        data.noStops && t.type === 'STOP'
+          ? Promise.reject(
+              new Error('Stop orders are not allowed on this account · only market or limit orders')
+            )
+          : moveTo(o.id, { price: t.price ?? o.price!, sl: t.sl, tp: t.tp }, () =>
+              modify({
+                price: t.price ?? o.price!,
+                qty: Math.round(t.qty * unit * 1e8) / 1e8,
+                type: t.type === 'MARKET' ? undefined : t.type,
+                sl: t.sl,
+                tp: t.tp
+              })
+            )
     })
   }
   const priceAt = (e: PointerEvent) => {

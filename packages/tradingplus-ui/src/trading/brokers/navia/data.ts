@@ -399,6 +399,7 @@ export function useNaviaData(): AccountData {
     refresh: b.refreshBalance,
     error: b.error,
     empty: 'No positions, orders or trades.',
-    confirmCancel: true
+    confirmCancel: true,
+    noStops: true
   }
 }

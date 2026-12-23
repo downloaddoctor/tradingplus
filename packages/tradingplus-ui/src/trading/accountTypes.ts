@@ -125,6 +125,7 @@ export interface AccountData {
   removeOrder?: (id: string) => void
   // cancelling sends a real request: ask first
   confirmCancel?: boolean
+  noStops?: boolean
 }
 
 export const EPS = 1e-6
