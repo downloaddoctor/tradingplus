@@ -231,21 +231,64 @@ const newId = (): string =>
     ? crypto.randomUUID()
     : Date.now().toString(36) + Math.random().toString(36).slice(2)
 
+// Margin and leverage are one thing, and per symbol: the provider reports it, else the class of the instrument decides, else 1.
+// warmLeverage fills this; the demo account reads it synchronously.
+const symLeverage = new Map<string, { reported?: number; type?: string }>()
+
+/** Class default when a provider reports no leverage: crypto 400x, forex 2000x, stocks 5x intraday and 1x delivery. */
+function classLeverage(type: string | undefined, product: string): number {
+  const t = (type ?? '').toUpperCase()
+  if (t.includes('CRYPTO')) return 400
+  if (t === 'CURRENCY' || t === 'FOREX') return 2000
+  if (t === 'EQUITY' || t === 'ETF') return product === 'I' ? 5 : 1
+  return 1
+}
+
+/** Leverage of a symbol for the demo account (1 until warmLeverage has seen it). */
+export function leverageOf(sym: string, product: string): number {
+  const c = symLeverage.get(sym)
+  if (!c) return 1
+  return c.reported && c.reported >= 1 ? c.reported : classLeverage(c.type, product)
+}
+
+/** Asks the providers for the leverage and class of these symbols and remembers the answers. */
+export async function warmLeverage(syms: string[]): Promise<void> {
+  await Promise.all(
+    syms.map(async (sym) => {
+      const i = await market.info(sym).catch(() => null)
+      symLeverage.set(sym, { reported: i?.leverage, type: i?.type })
+    })
+  )
+}
+
+/** The margin the demo account has left: capital plus realized profit minus the margin its open positions hold, each at its own symbol's leverage. */
+export function paperFunds(
+  paper: ReturnType<typeof useTrading.getState>['paper'],
+  capital: number
+): { available: number } {
+  const held = Object.entries(paper.positions).reduce(
+    (a, [sym, x]) => a + (Math.abs(x.qty) * x.avg) / leverageOf(sym, 'I'),
+    0
+  )
+  return { available: Math.max(0, capital + paper.realized - held) }
+}
+
 /** What the demo account answers for an order, in the shape the live brokers answer: the margin it needs at the demo leverage and the margin left (no charges are simulated). The part that closes a held position needs none. */
 export function paperMargin(t: Ticket, ltp: number): BrokerMargin {
   const { paper } = useTrading.getState()
-  const { capital, leverage } = useTradeSettings.getState()
-  const lev = leverage >= 1 ? leverage : 1
+  const { capital } = useTradeSettings.getState()
+  const funds = paperFunds(paper, capital)
+  const lev = leverageOf(t.sym, t.product)
   const price = t.type === 'MARKET' ? ltp : Number(t.price)
-  const used = Object.values(paper.positions).reduce((a, x) => a + Math.abs(x.qty) * x.avg, 0) / lev
   const pos = paper.positions[t.sym]
   const signed = t.side === 'BUY' ? t.qty : -t.qty
   const closes =
     pos && Math.sign(pos.qty) !== Math.sign(signed) ? Math.min(Math.abs(pos.qty), t.qty) : 0
   return {
     required: ((t.qty - closes) * price) / lev,
-    available: Math.max(0, capital + paper.realized - used),
-    charges: 0
+    available: funds.available,
+    charges: 0,
+    leverage: lev
   }
 }
 

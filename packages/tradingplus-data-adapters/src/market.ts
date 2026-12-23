@@ -317,6 +317,8 @@ function stream(id: string, step: number) {
 
 /** The instrument behind an id; provider details are filled in when the provider can tell. */
 const tickSizes = new BoundedMap<string, number>(1024)
+// leverage last reported by the instrument's provider (margin = trade value / leverage); absent when it reports none
+const leverages = new BoundedMap<string, number>(1024)
 
 /** Tick size last reported by the instrument's provider (default when it reports none or was not asked yet). */
 const tickSize = (id: string): number => tickSizes.get(id) ?? DEFAULT_TICK_SIZE
@@ -333,6 +335,7 @@ async function info(id: string, signal?: AbortSignal) {
   const x = parseInstrument(id)
   const i = x?.provider.info ? await x.provider.info(x.symbol, signal) : null
   if (i?.tickSize && i.tickSize > 0) tickSizes.set(id, i.tickSize)
+  if (i?.leverage && i.leverage >= 1) leverages.set(id, i.leverage)
   infoCache.set(id, { i, at: Date.now() })
   openState.set(id, { open: i?.open ?? null, at: Date.now(), busy: false })
   if (i?.open !== false) {
@@ -356,6 +359,7 @@ async function instrument(id: string, signal?: AbortSignal): Promise<Instrument>
     const i = await x.provider.info(x.symbol, signal)
     const tick = i.tickSize && i.tickSize > 0 ? i.tickSize : base.tickSize
     tickSizes.set(id, tick)
+    if (i.leverage && i.leverage >= 1) leverages.set(id, i.leverage)
     return {
       ...base,
       type: i.type,
@@ -379,6 +383,7 @@ export const market = {
   stream,
   instrument,
   tickSize,
+  leverage: (id: string): number | undefined => leverages.get(id),
   info,
   providers,
   defaults,

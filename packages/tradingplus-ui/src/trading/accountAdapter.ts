@@ -1,8 +1,10 @@
 import { firePriceToast } from '../alerts/toastEvents'
 import { useOrders } from './ordersStore'
+import { getBrokerModule } from './brokers/registry'
 import {
   anyBrokerUsable,
   brokerMargin,
+  brokerName,
   exitsOffered,
   liveBrokerNow,
   paperMargin,
@@ -10,10 +12,11 @@ import {
   placeLive,
   placePaper,
   tradeKey,
-  useTrading
+  useTrading,
+  warmLeverage
 } from './trading'
 import type { PaperState } from './paperEngine'
-import type { BrokerMargin, Ticket } from './trading'
+import type { BrokerMargin, LiveRow, Ticket } from './trading'
 
 /** The kind of an account; only the adapter registry below looks at it, the UI reads capabilities. */
 export type AccountKind = 'paper' | 'live' | 'imported'
@@ -44,6 +47,12 @@ export interface AccountAdapter {
   place: (t: Ticket, ltp: number) => Promise<boolean>
   // executions of this account drawn as arrows on the chart
   marksOf: (paper: PaperState) => NonNullable<PaperState['marks']>
+  // name of the broker behind the account, '' when there is none
+  label: () => string
+  // the live broker's own orders of one symbol (key = the symbol's broker key); none for the other kinds
+  rows: (key: string) => Promise<LiveRow[]>
+  // cancels one of those rows
+  cancelRow: (row: LiveRow) => Promise<void>
 }
 
 const NONE: NonNullable<PaperState['marks']> = []
@@ -55,7 +64,10 @@ const paper: AccountAdapter = {
   blocked: () => (useTrading.getState().loaded ? null : 'Loading paper account'),
   exits: () => true,
   reject: paperReject,
-  margin: (t, ltp) => Promise.resolve(paperMargin(t, ltp)),
+  margin: async (t, ltp) => {
+    await warmLeverage([t.sym, ...Object.keys(useTrading.getState().paper.positions)])
+    return paperMargin(t, ltp)
+  },
   place: (t, ltp) => {
     const id = t.orderId
     if (id) {
@@ -66,9 +78,14 @@ const paper: AccountAdapter = {
       }
       useTrading.getState().update((s) => ({ ...s, orders: s.orders.filter((o) => o.id !== id) }))
     }
-    return Promise.resolve(placePaper(t, ltp))
+    return warmLeverage([t.sym, ...Object.keys(useTrading.getState().paper.positions)]).then(() =>
+      placePaper(t, ltp)
+    )
   },
-  marksOf: (p) => p.marks ?? NONE
+  marksOf: (p) => p.marks ?? NONE,
+  label: () => 'Demo',
+  rows: () => Promise.resolve([]),
+  cancelRow: () => Promise.resolve()
 }
 
 const live: AccountAdapter = {
@@ -87,7 +104,12 @@ const live: AccountAdapter = {
     await placeLive(t, ltp)
     return true
   },
-  marksOf: () => NONE
+  marksOf: () => NONE,
+  label: () => brokerName(liveBrokerNow()),
+  rows: async (key) => (await getBrokerModule(liveBrokerNow())?.rows?.(key)) ?? [],
+  cancelRow: async (r) => {
+    await getBrokerModule(liveBrokerNow())?.cancelRow?.(r)
+  }
 }
 
 const imported: AccountAdapter = {
@@ -98,7 +120,10 @@ const imported: AccountAdapter = {
   reject: () => IMPORTED_NOTE,
   margin: () => Promise.resolve(null),
   place: () => Promise.reject(new Error(IMPORTED_NOTE)),
-  marksOf: () => NONE
+  marksOf: () => NONE,
+  label: () => '',
+  rows: () => Promise.resolve([]),
+  cancelRow: () => Promise.resolve()
 }
 
 export const ADAPTERS: Record<AccountKind, AccountAdapter> = { paper, live, imported }

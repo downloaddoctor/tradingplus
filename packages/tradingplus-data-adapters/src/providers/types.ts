@@ -87,5 +87,7 @@ export interface DataProvider {
     freezeQty?: number
     minPrice?: number
     maxPrice?: number
+    // margin = trade value / leverage, per symbol, only when the provider reports it
+    leverage?: number
   }>
 }

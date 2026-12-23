@@ -41,7 +41,13 @@ export async function naviaMargin(t: Ticket, ltp: number): Promise<BrokerMargin 
     () => null
   )
   if (!r || r.ordermargin === undefined || r.AvailableMargin === undefined) return null
-  return { required: r.ordermargin, available: r.AvailableMargin, charges: r.charges ?? 0 }
+  const value = t.qty * (t.type === 'LIMIT' || t.type === 'STOP' ? Number(t.price) : ltp)
+  return {
+    required: r.ordermargin,
+    available: r.AvailableMargin,
+    charges: r.charges ?? 0,
+    leverage: r.ordermargin > 0 && value > 0 ? value / r.ordermargin : undefined
+  }
 }
 
 /** True when the order closes an open position of the same product (flagged like the web client does: IsSquareOff). */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useTrading } from '../trading/trading'
+import { closeDraft, useDraftOpen } from '../trading/accountChart'
 
 type Panel =
   | 'console'
@@ -30,7 +30,7 @@ export function useSidePanels(symbolName: string) {
   const [panel, setPanel] = useState<Panel | null>(() =>
     new URLSearchParams(window.location.search).has('mcp') ? 'mcp' : null
   )
-  const orderOpen = useTrading((s) => s.draft?.sym === symbolName)
+  const orderOpen = useDraftOpen(symbolName)
   const [orderDock, setOrderDock] = useState<HTMLDivElement | null>(null)
   // the order panel covers Accounts (which returns when it closes) and closes any other panel
   const active = orderOpen ? null : panel
@@ -39,7 +39,7 @@ export function useSidePanels(symbolName: string) {
   }, [orderOpen])
   // opening a panel closes the order panel
   const show = useCallback((next: Panel | null) => {
-    if (next) useTrading.getState().setDraft(null)
+    if (next) closeDraft()
     setPanel(next)
   }, [])
   // stable toggles (read the open panel from a ref), so the memoized rails and phone nav skip pan frames
@@ -130,7 +130,7 @@ export function useSidePanels(symbolName: string) {
   const panelTitle = orderOpen ? 'Order panel' : panel ? TITLES[panel] : ''
   const closePanels = useCallback(() => {
     setPanel(null)
-    useTrading.getState().setDraft(null)
+    closeDraft()
   }, [])
 
   return {

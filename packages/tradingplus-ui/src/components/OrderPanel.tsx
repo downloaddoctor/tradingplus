@@ -5,8 +5,8 @@ import { stepKeys, TextField, Toggle } from './Field'
 import { SizeField } from './SizeField'
 import { LABEL_CLS, mix, sideColor } from './uniform'
 import { group as fmt } from '../trading/format'
-import { isIndianSym, moduleOfSym } from '../trading/brokers/registry'
-import { liveBrokerNow, snapPrice, useOrderRules, useTrading } from '../trading/trading'
+import { contractOf, isIndianSym } from '../trading/tradingApi'
+import { snapPrice, useOrderRules } from '../trading/trading'
 import { useAdapter } from '../trading/tradingLayer'
 import { estimateCharges } from '../trading/orderRules'
 import type { Segment } from '../trading/orderRules'
@@ -76,9 +76,6 @@ interface Props {
 /** The order panel. Header with the last price, side tiles, order type tabs, size, one summary card, exits and a pinned submit button. Esc closes it (TradeWidget). */
 export function OrderPanel(p: Props) {
   const { ticket, ltp, live } = p
-  const paper = useTrading((s) => s.paper)
-  const capital = useTradeSettings((s) => s.capital)
-  const leverage = useTradeSettings((s) => s.leverage)
   const [exitsOpen, setExitsOpen] = useState(true)
   const [ticksFirst, setTicksFirst] = useState({ tp: false, sl: false })
 
@@ -92,7 +89,7 @@ export function OrderPanel(p: Props) {
   // some brokers send orders without stop loss / target
   const adapter = useAdapter()
   const noExits = !adapter.exits(p.sym)
-  const contract = moduleOfSym(p.sym)?.contract(p.sym)
+  const contract = contractOf(p.sym)
   const derivative = contract?.derivative ?? false
   const option =
     derivative && /(?:^|[^A-Za-z_])(CE|PE)(?![A-Za-z0-9_])/.test(instrumentLabel(p.sym))
@@ -109,20 +106,19 @@ export function OrderPanel(p: Props) {
   const whole = live || indian
   const ref = ticket.type === 'MARKET' ? ltp : (ticket.price ?? null)
   const qty = ticket.qty
-  // live orders are sized without leverage: the broker decides the margin
-  const lev = live ? 1 : leverage
-  const used = Object.values(paper.positions).reduce((a, x) => a + Math.abs(x.qty) * x.avg, 0) / lev
-  const available = Math.max(0, capital + paper.realized - used)
   const value = ref !== null && Number.isFinite(qty) ? qty * ref : null
+  const typeIdx = TYPES.indexOf(ticket.type)
+
+  // the account tells margin, leverage and charges of this exact order (per symbol, from the broker): asked again shortly after every change
+  const [brokerMargin, setBrokerMargin] = useState<BrokerMargin | null>(null)
+  // leverage of this symbol from the last answer, kept while the next one is on its way
+  const [levBySym, setLevBySym] = useState<Record<string, number>>({})
+  const lev = levBySym[ticket.sym] ?? 1
+  const available = brokerMargin?.available ?? 0
   const margin = value !== null ? value / lev : null
   const share = margin !== null && available > 0 ? (margin * 100) / available : 0
   const pct = Math.min(100, Math.round(share))
-  const over = !live && margin !== null && margin > available
-  const typeIdx = TYPES.indexOf(ticket.type)
-
-  // the live broker tells the margin and charges of this exact order: asked again shortly after every change
-  const [brokerMargin, setBrokerMargin] = useState<BrokerMargin | null>(null)
-  const askMargin = (!live || liveBrokerNow() !== null) && ref !== null && qty > 0
+  const askMargin = (!live || adapter.label() !== '') && ref !== null && qty > 0
   useEffect(() => {
     if (!askMargin || ref === null) {
       setBrokerMargin(null)
@@ -131,7 +127,10 @@ export function OrderPanel(p: Props) {
     let stale = false
     const id = setTimeout(() => {
       void adapter.margin(ticket, ref).then((m) => {
-        if (!stale) setBrokerMargin(m)
+        if (stale) return
+        setBrokerMargin(m)
+        const l = m?.leverage
+        if (l && l >= 1) setLevBySym((x) => (x[ticket.sym] === l ? x : { ...x, [ticket.sym]: l }))
       })
     }, 400)
     return () => {
@@ -146,12 +145,10 @@ export function OrderPanel(p: Props) {
     ticket.qty,
     ticket.price,
     ticket.product,
-    ref,
-    paper,
-    capital,
-    leverage
+    ref
   ])
   const brokerOver = !!brokerMargin && brokerMargin.required > brokerMargin.available
+  const over = brokerOver
 
   // the broker's own figure wins; the demo account simulates none, so it shows the estimate
   const estimate =

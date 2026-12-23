@@ -11,6 +11,8 @@ export interface BrokerMargin {
   required: number
   available: number
   charges: number
+  // trade value / margin required of this order: the symbol's leverage as the broker answers it
+  leverage?: number
 }
 
 /** A working order or position listed under the order ticket. */

@@ -5,8 +5,7 @@ import type { Bar, Viewport } from '@tradingplus/chart-engine'
 import { symKey } from '../trading/orders'
 import { useOrders } from '../trading/ordersStore'
 import { openLotsOf, tradesOf } from '../trading/positions'
-import { useTrading } from '../trading/trading'
-import { useAdapter } from '../trading/tradingLayer'
+import { useChartExecutions } from '../trading/accountChart'
 import { instrumentKey } from '@tradingplus/data-adapters'
 import { useFills } from '../trading/fills'
 import { pnlColor } from './uniform'
@@ -38,10 +37,7 @@ function barAt(bars: Bar[], t: number): number {
 export function OrdersOverlay({ bars, viewport, symbol }: OrdersOverlayProps) {
   const live = useFills(symbol)
   const raw = useOrders((s) => s.orders)
-  const adapter = useAdapter()
-  const marks = useTrading((s) => adapter.marksOf(s.paper))
-  const closedAll = useTrading((s) => s.paper.closed)
-  const closed = adapter.kind === 'paper' ? closedAll : undefined
+  const { marks, closed, position: paperPos } = useChartExecutions(symbol)
 
   const splits = useSplitsFor([symKey(symbol.slice(symbol.indexOf(':') + 1))])
   // imported orders carry a bare symbol, live executions an instrument id
@@ -85,9 +81,6 @@ export function OrdersOverlay({ bars, viewport, symbol }: OrdersOverlayProps) {
   )
   const rounds = useMemo(() => [...(closed ?? []), ...brokerTrips], [closed, brokerTrips])
   // still open: the demo position, and the FIFO lots left of imported and live orders
-  const paperPos = useTrading((s) =>
-    adapter.kind === 'paper' ? s.paper.positions[symbol] : undefined
-  )
   const opens = useMemo(() => {
     const out: { entry: number; time: number; dir: number; qty: number }[] = []
     if (paperPos)

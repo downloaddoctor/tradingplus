@@ -7,7 +7,8 @@ type Mode = 'units' | 'margin' | 'pct' | 'riskCcy' | 'riskPct'
 
 const MODES: Mode[] = ['units', 'margin', 'pct', 'riskCcy', 'riskPct']
 const INFO: Partial<Record<Mode, string>> = {
-  margin: 'Funds set aside for the position: trade value / leverage',
+  margin:
+    'Margin (leverage is the same thing, set per symbol by the broker): funds set aside for the position, trade value / leverage',
   pct: 'Margin as a share of the available margin',
   riskCcy: 'Amount lost if the stop loss is hit',
   riskPct: 'Loss at the stop loss as a share of the available margin'

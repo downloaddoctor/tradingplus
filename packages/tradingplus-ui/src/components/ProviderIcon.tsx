@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { getBrokerModule } from '../trading/brokers/registry'
+import { brokerMark } from '../trading/tradingApi'
 
 const txt = (t: string): ReactNode => (
   <text x="12" y="16.5" textAnchor="middle" fontSize="13" fontWeight="700" fill="currentColor">
@@ -24,7 +24,7 @@ const MARKS: Record<string, { bg: string; fg: string; glyph: ReactNode }> = {
 }
 
 export function ProviderIcon({ id, name, size = 28 }: { id: string; name: string; size?: number }) {
-  const b = getBrokerModule(id)?.mark
+  const b = brokerMark(id)
   const m = b ? { bg: b.bg, fg: b.fg, glyph: txt(b.text) } : MARKS[id]
   const [failed, setFailed] = useState(false)
   if (m && !failed) {

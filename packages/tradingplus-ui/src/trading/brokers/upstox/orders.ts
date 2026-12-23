@@ -46,10 +46,12 @@ export async function upstoxMargin(t: Ticket, ltp: number): Promise<BrokerMargin
     const d = f.data ?? {}
     const available = d.available_margin ?? d.equity?.available_margin
     if (required === undefined || available === undefined) return null
+    const value = t.qty * price
     return {
       required: Number(required),
       available: Number(available),
-      charges: Number(b?.data?.charges?.total ?? 0)
+      charges: Number(b?.data?.charges?.total ?? 0),
+      leverage: Number(required) > 0 && value > 0 ? value / Number(required) : undefined
     }
   } catch {
     return null

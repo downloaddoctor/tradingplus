@@ -21,7 +21,7 @@ src/exchange.ts — normalizeExchange, cleanTicker
 src/instrument.ts — instrumentId '<provider>:<symbol>', parseInstrument, instrumentKey, instrumentLabel, Instrument, DEFAULT_TICK_SIZE 0.01
 src/reliability.ts — guarded(): timeout, retry with backoff and jitter for GET HEAD OPTIONS only, circuit breaker per provider; ProviderUnavailableError
 src/api.ts — ProviderApi registry, credential store, proxy host selection, session-expiry hook
-src/market.ts — search, quotes, latest, newer, older, fetch, stream, info, instrument, tickSize, providers, defaults, known, cacheEpochs
+src/market.ts — search, quotes, latest, newer, older, fetch, stream, info, instrument, tickSize, leverage (last provider-reported leverage of an id, absent when none), providers, defaults, known, cacheEpochs
 src/providers/types.ts — DataProvider, FetchRange, LiveStream, LiveUpdate, ProviderSymbol, Quote
 src/providers/registry.ts — registerProvider, unregisterProvider, listProviders, getProvider
 src/providers/index.ts — registers binance, yahoo, upstox, navia, flattrade in that order

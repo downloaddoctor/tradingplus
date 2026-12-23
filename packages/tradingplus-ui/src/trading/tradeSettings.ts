@@ -9,8 +9,6 @@ export interface TradeSettings {
   // quantity the order panel starts with
   qty: number
   product: 'I' | 'D'
-  // paper account leverage: margin = trade value / leverage
-  leverage: number
   // flat brokerage per executed order, for the estimated charges
   brokerage: number
 }
@@ -19,7 +17,6 @@ export const DEFAULTS: TradeSettings = {
   capital: 100000,
   qty: 1,
   product: 'I',
-  leverage: 1,
   brokerage: 20
 }
 
@@ -31,8 +28,8 @@ export const useTradeSettings = create<TradeSettingsState>((set, get) => ({
   ...DEFAULTS,
   set: (p) => {
     set(p)
-    const { capital, qty, product, leverage, brokerage } = get()
-    void saveKv(KEY, { capital, qty, product, leverage, brokerage })
+    const { capital, qty, product, brokerage } = get()
+    void saveKv(KEY, { capital, qty, product, brokerage })
   }
 }))
 

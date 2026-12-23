@@ -140,6 +140,17 @@ for (const f of files) {
     )
   }
 }
+// components reach brokers and the paper engine only through the unified layer (useAccount / adapter, or trading/tradingApi.ts)
+for (const f of files) {
+  if (!rel(f).startsWith('packages/tradingplus-ui/src/components/')) continue
+  const t = fs.readFileSync(f, 'utf8')
+  const bad =
+    /^(?:import|export)\s(?!type\b)[^'"]*?from\s*['"]\.\.\/trading\/(brokers\/|paperEngine|paperData|exitLinks|liveExits)[^'"]*['"]/m
+  if (bad.test(t)) {
+    fail++
+    console.log('LAYER BYPASS (use useAccount, the adapter or trading/tradingApi.ts): ' + rel(f))
+  }
+}
 for (const c of cycles) {
   fail++
   console.log('CYCLE: ' + c.map(rel).join(' -> '))

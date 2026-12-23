@@ -8,8 +8,7 @@ import {
   parseInstrument
 } from '@tradingplus/data-adapters'
 import { useAdapter } from '../trading/tradingLayer'
-import { getBrokerModule, isIndianSym } from '../trading/brokers/registry'
-import { liveBrokerNow } from '../trading/trading'
+import { isIndianSym, levelError } from '../trading/tradingApi'
 import { onForget } from '../trading/shared'
 import { Modal } from './Modal'
 import { OrderPanel } from './OrderPanel'
@@ -18,13 +17,11 @@ import { tradeToast } from '../trading/tradeToasts'
 import { firePriceToast } from './AlertToasts'
 import { useStore } from '../state/store'
 import { getViewport } from '../chart/viewportStore'
-import { levelError } from '../trading/paperEngine'
 import { useTradeSettings } from '../trading/tradeSettings'
 import type { Side } from '../trading/paperEngine'
 import {
   snapTicket,
   tradeKey,
-  brokerName,
   usePaperTicker,
   useOrderRules,
   usePrice,
@@ -114,10 +111,9 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   }, [symbol, adapter.kind, loginKey, pickedBroker, setDraft])
 
   const refresh = useCallback(async () => {
-    const rowsOf = getBrokerModule(liveBrokerNow())?.rows
-    if (!live || !key || !rowsOf) return
+    if (!live || !key) return
     try {
-      setRows(await rowsOf(key))
+      setRows(await adapter.rows(key))
     } catch (e) {
       setMsg((e as Error).message)
     }
@@ -215,10 +211,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
       setDraft(null)
     } catch (e) {
       setMsg(
-        (e as Error).message +
-          ' (check your ' +
-          brokerName(liveBrokerNow()) +
-          ' order book before retrying)'
+        (e as Error).message + ' (check your ' + adapter.label() + ' order book before retrying)'
       )
     }
     setBusy(false)
@@ -228,7 +221,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
   const drop = async () => {
     if (!cancel) return
     try {
-      await getBrokerModule(liveBrokerNow())?.cancelRow?.(cancel)
+      await adapter.cancelRow(cancel)
       tradeToast({ kind: 'cancelled', title: 'Cancel request sent for', symbol })
     } catch (e) {
       setMsg((e as Error).message)
@@ -338,7 +331,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
           onClose={() => setConfirm(null)}
           onCancel={() => setConfirm(null)}
           onOk={() => void send()}
-          okLabel={busy ? 'Sending...' : 'Send to ' + brokerName(liveBrokerNow())}
+          okLabel={busy ? 'Sending...' : 'Send to ' + adapter.label()}
           okDisabled={busy}
           danger
           align="center"
