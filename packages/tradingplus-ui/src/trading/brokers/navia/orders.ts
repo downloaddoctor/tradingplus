@@ -127,7 +127,7 @@ interface StatusRow {
 }
 
 // GetLastOrderStatus code of an order that waits at the exchange
-const WORKING = '1111'
+const isWorking = (status: string | undefined): boolean => status === '1111' || status === '1113'
 
 /** Stop loss and target as opposite orders: the position book tells when the entry filled and when an exit did. */
 export const naviaEmulated: EmulatedExits = {
@@ -165,12 +165,12 @@ export const naviaEmulated: EmulatedExits = {
     const want = Number(price)
     const all = r.ResponceDataObject?.AllOrders ?? []
     // the remark finds the order even after a modify moved its price; the name is the fallback when the book does not return it
-    const tagged = tag ? all.find((x) => x.status === WORKING && x.remarks === tag) : undefined
+    const tagged = tag ? all.find((x) => isWorking(x.status) && x.remarks === tag) : undefined
     const o =
       tagged ??
       all.find(
         (x) =>
-          x.status === WORKING &&
+          isWorking(x.status) &&
           x.tsym === tsym &&
           x.trantype?.toUpperCase() === (side === 'BUY' ? 'BUY' : 'SELL') &&
           x.qty === Number(qty) &&

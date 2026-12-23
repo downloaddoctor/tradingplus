@@ -74,8 +74,8 @@ interface Reply<K extends string, V> {
   ResponceDataObject?: { [P in K]?: V } | null
 }
 
-// GetLastOrderStatus code of an order that waits at the exchange
-const WORKING = '1111'
+// GetLastOrderStatus codes of an order that waits at the exchange: '1111' pending, '1113' modified (an order moved once is still waiting)
+const isWorking = (status: string | undefined): boolean => status === '1111' || status === '1113'
 
 // ActivityOrderBook is an activity log: one row per event ('Order Received', 'ORDER PENDING', 'ORDER MODIFIED',
 // 'ORDER TRADED' ...), so one order has several rows. An order is still working only when none of its rows is final;
@@ -261,7 +261,7 @@ const SOURCE: BrokerSource = {
   // while an order waits only the one-row-per-order status is polled
   watchKey: 'navia:GetLastOrderStatus',
   watch: (d) => {
-    if (rowsOf<RawOrder>(d, 'status').some((o) => o.status === WORKING)) return true
+    if (rowsOf<RawOrder>(d, 'status').some((o) => isWorking(o.status))) return true
     const rows = rowsOf<RawOrder>(d, 'orders')
     // just sent: the order book has only the 'received' row (no exchange number yet), for a short while
     const now = Date.now() / 1000
@@ -315,7 +315,7 @@ export function useNaviaData(): AccountData {
   })
 
   const pending: PendingItem[] = rowsOf<RawOrder>(b.data, 'status')
-    .filter((o) => o.status === WORKING && o.ordno && naviaChartSym(o.exch, o.tsym ?? ''))
+    .filter((o) => isWorking(o.status) && o.ordno && naviaChartSym(o.exch, o.tsym ?? ''))
     .map((o) => ({
       log: timeline(rawOrders, [o.ordno]),
       id: o.ordno!,
