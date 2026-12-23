@@ -45,6 +45,8 @@ const ORDER_ICON: Record<OrderKind, [string, string]> = {
   executed: ['var(--color-up)', 'm5 12 5 5 9-10'],
   cancelled: ['var(--color-muted)', 'M6 6l12 12M18 6 6 18'],
   rejected: ['var(--color-down)', 'M12 7v6M12 17h.01'],
+  error: ['var(--color-down)', 'M12 7v6M12 17h.01'],
+  info: ['var(--color-accent)', 'M12 8h.01M11 12h1v5h1'],
   held: ['#d99a1e', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'],
   alert: [
     'var(--color-accent)',

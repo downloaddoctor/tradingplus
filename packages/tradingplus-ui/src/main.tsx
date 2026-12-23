@@ -1,5 +1,5 @@
 import { bus } from './data'
-import { firePriceToast } from './alerts/toastEvents'
+import { errorToast } from './alerts/toastEvents'
 import React, { Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
@@ -211,13 +211,9 @@ bus.error.on((e) => {
   if (e.op !== 'write') return
   if (Date.now() - storageWarnedAt < 60_000) return
   storageWarnedAt = Date.now()
-  firePriceToast(
-    'Storage is full or blocked: recent changes may not be saved',
+  errorToast(
     undefined,
-    'rejected',
-    {
-      head: 'Storage full',
-      note: 'Storage is full or blocked: recent changes may not be saved'
-    }
+    'Storage full',
+    'Storage is full or blocked: recent changes may not be saved'
   )
 })

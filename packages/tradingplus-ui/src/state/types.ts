@@ -277,7 +277,15 @@ export const DEFAULT_CANVAS_SETTINGS: CanvasSettings = {
 }
 
 export type OrderKind =
-  'placed' | 'modified' | 'cancelled' | 'executed' | 'rejected' | 'held' | 'alert'
+  | 'placed'
+  | 'modified'
+  | 'cancelled'
+  | 'executed'
+  | 'rejected'
+  | 'held'
+  | 'alert'
+  | 'info'
+  | 'error'
 
 /** One changed field of a modified order: the card shows 'label  from → to'. */
 export interface ToastChange {

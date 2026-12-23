@@ -11,7 +11,7 @@ import { revealTheme } from '../theme/themeReveal'
 import { refreshSplitsNow } from '../trading/splits'
 import { symKey } from '../trading/orders'
 import { useOrders } from '../trading/ordersStore'
-import { firePriceToast } from './AlertToasts'
+import { errorToast, infoToast } from '../alerts/toastEvents'
 
 // theme and shortcuts buttons: full foreground colour (the other rail buttons are muted until active)
 const FG_BTN = 'icon-btn h-9 w-9 text-fg transition-colors max-md:shrink-0'
@@ -120,25 +120,15 @@ export function RightRail({
               setChecking(true)
               void refreshSplitsNow(chartSym)
                 .then((added) =>
-                  firePriceToast(
-                    chartSym +
-                      (added === null
-                        ? ': could not check splits'
-                        : added > 0
-                          ? ': ' + added + ' new split' + (added > 1 ? 's' : '') + ' found'
-                          : ': no new split'),
-                    chartSym,
-                    'alert',
-                    {
-                      head: 'Split check',
-                      note:
-                        added === null
-                          ? 'Could not check splits'
-                          : added > 0
-                            ? added + ' new split' + (added > 1 ? 's' : '') + ' found'
-                            : 'No new split'
-                    }
-                  )
+                  added === null
+                    ? errorToast(chartSym, 'Split check failed', 'Could not check splits')
+                    : infoToast(
+                        chartSym,
+                        'Split check',
+                        added > 0
+                          ? added + ' new split' + (added > 1 ? 's' : '') + ' found'
+                          : 'No new split'
+                      )
                 )
                 .finally(() => setChecking(false))
             }}
