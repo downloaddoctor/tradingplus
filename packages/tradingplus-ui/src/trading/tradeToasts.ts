@@ -36,6 +36,7 @@ export function tradeToast(t: {
   symbol: string
   side?: Side
   detail?: string
+  note?: string
   before?: Values
   after?: Values
 }): void {
@@ -43,11 +44,24 @@ export function tradeToast(t: {
   const side = t.side ? (t.side === 'BUY' ? 'Buy' : 'Sell') : ''
   const changes = t.before && t.after ? changeRows(t.before, t.after) : []
   const text = t.before && t.after ? changeText(t.before, t.after) : ''
-  const rest = [side, t.detail, text].filter(Boolean).join(' · ')
+  const rest = [side, t.detail, t.note, text].filter(Boolean).join(' · ')
   firePriceToast(rest ? title + ' · ' + rest : title, t.symbol, t.kind, {
     head: title,
     side: t.side,
     detail: t.detail,
+    note: t.note,
     changes: changes.length ? changes : undefined
+  })
+}
+
+/** A refused order or close: the broker's reason is shown wrapped on the card, not cut to one line. */
+export function rejectToast(symbol: string, why: unknown, side?: Side, detail?: string): void {
+  tradeToast({
+    kind: 'rejected',
+    title: 'Order rejected',
+    symbol,
+    side,
+    detail,
+    note: why instanceof Error ? why.message : typeof why === 'string' ? why : 'Order failed'
   })
 }

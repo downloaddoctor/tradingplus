@@ -14,7 +14,7 @@ import type { BrokerSource } from '../../brokerLayer'
 import { shared } from '../../shared'
 import { placeLive } from '../../trading'
 import { cancelLive, modifyUpstox } from './orders'
-import { firePriceToast } from '../../../alerts/toastEvents'
+import { rejectToast } from '../../tradeToasts'
 import type { LiveRow } from '../registry'
 import { EPS, bySym } from '../../accountTypes'
 import type { AccountData, OpenItem, PendingItem } from '../../accountTypes'
@@ -269,7 +269,7 @@ export function useUpstoxData(): AccountData {
         },
         item.ltp
       ).catch((e: unknown) =>
-        firePriceToast('Order rejected · ' + (e instanceof Error ? e.message : 'failed'), item.sym)
+        rejectToast(item.sym, e, item.net > 0 ? 'SELL' : 'BUY', 'close ' + Math.abs(item.net))
       )
     },
     balance: liveBalance(b.balance, open),

@@ -1,4 +1,5 @@
 import { firePriceToast } from '../alerts/toastEvents'
+import { rejectToast } from './tradeToasts'
 import { useOrders } from './ordersStore'
 import { getBrokerModule } from './brokers/registry'
 import {
@@ -109,7 +110,7 @@ const live: AccountAdapter = {
       await placeLive(forBroker(t), ltp)
     } catch (e) {
       // the broker refused the order: say so in a toast too, not only in the ticket's small message line
-      firePriceToast('Order rejected · ' + (e instanceof Error ? e.message : 'Order failed'), t.sym)
+      rejectToast(t.sym, e, t.side, t.qty + ' ' + t.type.toLowerCase())
       throw e
     }
     return true

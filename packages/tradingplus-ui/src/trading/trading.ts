@@ -9,8 +9,7 @@ export type { BrokerMargin, LiveRow } from './brokers/registry'
 import { loadKv, saveKv } from '../data/storage'
 import { ordersChanged } from './shared'
 import { emptyPaper, fill, tick } from './paperEngine'
-import { tradeToast } from './tradeToasts'
-import { firePriceToast } from '../alerts/toastEvents'
+import { rejectToast, tradeToast } from './tradeToasts'
 import { DEFAULTS, useTradeSettings } from './tradeSettings'
 import type { MarginKind, MarginProfile } from './tradeSettings'
 import type { PaperState, Side } from './paperEngine'
@@ -329,7 +328,7 @@ export function placePaper(t: Ticket, ltp: number): boolean {
   if (!useTrading.getState().loaded) return false
   const why = paperReject(t, ltp)
   if (why) {
-    firePriceToast('Order rejected · ' + why, t.sym)
+    rejectToast(t.sym, why, t.side, t.qty + ' ' + t.type.toLowerCase())
     return false
   }
   useTrading.getState().update((s) => {

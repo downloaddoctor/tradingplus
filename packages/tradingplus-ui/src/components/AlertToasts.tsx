@@ -39,7 +39,8 @@ const ORDER_ICON: Record<OrderKind, [string, string]> = {
   placed: ['var(--color-accent)', 'm6 15 6-6 6 6'],
   modified: ['var(--color-up)', 'm5 12 5 5 9-10'],
   executed: ['var(--color-up)', 'm5 12 5 5 9-10'],
-  cancelled: ['var(--color-muted)', 'M6 6l12 12M18 6 6 18']
+  cancelled: ['var(--color-muted)', 'M6 6l12 12M18 6 6 18'],
+  rejected: ['var(--color-down)', 'M12 7v6M12 17h.01']
 }
 
 interface AlertToastsProps {
@@ -185,6 +186,11 @@ function ToastCard({
                 Edit
               </button>
             )}
+          </div>
+        )}
+        {x?.note && (
+          <div className="mt-1.5 break-words rounded bg-border/30 px-2 py-1 text-[11px] leading-snug text-fg2">
+            {x.note}
           </div>
         )}
         {x?.changes && x.changes.length > 0 && (

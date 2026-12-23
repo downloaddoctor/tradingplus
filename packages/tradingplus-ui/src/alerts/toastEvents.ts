@@ -1,7 +1,7 @@
 // Order and alert toasts are requested through a window event, so logic modules (alerts, trading) never import UI.
 // components/AlertToasts.tsx listens to PRICE_EVENT and renders them.
 
-export type OrderKind = 'placed' | 'modified' | 'cancelled' | 'executed'
+export type OrderKind = 'placed' | 'modified' | 'cancelled' | 'executed' | 'rejected'
 
 export const PRICE_EVENT = 'tradingplus:price-alert'
 
@@ -18,6 +18,8 @@ export interface ToastExtra {
   head?: string
   side?: 'BUY' | 'SELL'
   detail?: string
+  // longer text shown wrapped under the headline, e.g. why the broker refused an order
+  note?: string
   changes?: ToastChange[]
 }
 

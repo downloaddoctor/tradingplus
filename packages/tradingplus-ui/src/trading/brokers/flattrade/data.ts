@@ -10,7 +10,7 @@ import type { BrokerSource } from '../../brokerLayer'
 import { useQuotes } from '../../accountTypes'
 import type { AccountData, OpenItem, OrdersView, PendingItem } from '../../accountTypes'
 import { placeLive } from '../../trading'
-import { firePriceToast } from '../../../alerts/toastEvents'
+import { rejectToast } from '../../tradeToasts'
 import { nameOf } from '../../format'
 import { ORDER_TZ } from '../../orders'
 import type { Order } from '../../orders'
@@ -204,7 +204,7 @@ export function useFlattradeData(): AccountData {
         },
         p.ltp
       ).catch((e: unknown) =>
-        firePriceToast('Order rejected · ' + (e instanceof Error ? e.message : 'failed'), p.sym)
+        rejectToast(p.sym, e, p.net > 0 ? 'SELL' : 'BUY', 'close ' + Math.abs(p.net))
       )
     },
     refresh: b.refreshBalance,

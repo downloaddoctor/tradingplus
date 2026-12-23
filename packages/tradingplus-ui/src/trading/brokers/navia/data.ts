@@ -11,7 +11,7 @@ import {
 import type { NaviaAccount, NaviaPosition } from '@tradingplus/data-adapters'
 import { useQuotes } from '../../accountTypes'
 import { placeLive } from '../../trading'
-import { firePriceToast } from '../../../alerts/toastEvents'
+import { rejectToast } from '../../tradeToasts'
 import { nameOf } from '../../format'
 import { ORDER_TZ } from '../../orders'
 import type { Order } from '../../orders'
@@ -394,7 +394,7 @@ export function useNaviaData(): AccountData {
         },
         item.ltp
       ).catch((e: unknown) =>
-        firePriceToast('Order rejected · ' + (e instanceof Error ? e.message : 'failed'), item.sym)
+        rejectToast(item.sym, e, item.net > 0 ? 'SELL' : 'BUY', 'close ' + Math.abs(item.net))
       )
     },
     // only the amount on the card: one Limits request, nothing else is reloaded
