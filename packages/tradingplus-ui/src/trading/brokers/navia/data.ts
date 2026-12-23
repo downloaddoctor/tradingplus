@@ -302,7 +302,7 @@ export function useNaviaData(): AccountData {
     const list = lots.get(sym) ?? []
     return {
       sym,
-      name: p.tsym,
+      name: nameOf(sym),
       net: p.netqty,
       avg: p.netavgprc,
       ltp: ltp[sym] ?? (p.lp || null),
@@ -320,7 +320,7 @@ export function useNaviaData(): AccountData {
       log: timeline(rawOrders, [o.ordno]),
       id: o.ordno!,
       sym: naviaChartSym(o.exch, o.tsym ?? '') ?? '',
-      name: o.tsym ?? '',
+      name: nameOf(naviaChartSym(o.exch, o.tsym ?? '') ?? ''),
       side: o.trantype?.toUpperCase() === 'SELL' ? ('SELL' as const) : ('BUY' as const),
       text: String(o.qty ?? ''),
       price: o.prc || o.trgprc || null,
@@ -345,7 +345,7 @@ export function useNaviaData(): AccountData {
       log,
       id: o.ordno!,
       sym: naviaChartSym(o.exch, o.tsym ?? '') ?? '',
-      name: o.tsym ?? '',
+      name: nameOf(naviaChartSym(o.exch, o.tsym ?? '') ?? ''),
       side: o.trantype?.toUpperCase() === 'SELL' ? ('SELL' as const) : ('BUY' as const),
       text: String(o.qty ?? ''),
       price: o.prc || o.trgprc || null,

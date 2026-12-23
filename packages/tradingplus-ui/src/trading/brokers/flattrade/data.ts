@@ -111,7 +111,7 @@ export function useFlattradeData(): AccountData {
     const own = lots.get(sym) ?? []
     return {
       sym,
-      name: row.tsym,
+      name: nameOf(sym),
       net,
       avg,
       ltp: Number(row.lp) || null,
@@ -145,7 +145,7 @@ export function useFlattradeData(): AccountData {
   const describe = (o: Row) => ({
     id: o.norenordno,
     sym: symOf(o),
-    name: o.tsym,
+    name: nameOf(symOf(o)),
     side: o.trantype === 'S' ? ('SELL' as const) : ('BUY' as const),
     text: o.qty ?? '',
     price: Number(o.prc) || Number(o.trgprc) || null,
