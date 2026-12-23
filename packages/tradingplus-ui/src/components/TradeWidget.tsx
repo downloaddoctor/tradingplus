@@ -13,7 +13,7 @@ import { onForget } from '../trading/shared'
 import { Modal } from './Modal'
 import { OrderPanel } from './OrderPanel'
 import { useGrowOnly } from './useGrowOnly'
-import { tradeToast } from '../trading/tradeToasts'
+import { tradeToast, changeText } from '../trading/tradeToasts'
 import { firePriceToast } from './AlertToasts'
 import { useStore } from '../state/store'
 import { getViewport } from '../chart/viewportStore'
@@ -186,7 +186,7 @@ export function TradeWidget({ symbol, dock }: { symbol: string; dock?: HTMLEleme
             title: ticket.edit === 'position' ? 'Exits modified on' : 'Order modified on',
             symbol,
             side: t.side,
-            detail: t.qty + ' ' + t.type.toLowerCase()
+            detail: changeText(ticket.before ?? {}, t) || t.qty + ' ' + t.type.toLowerCase()
           })
           setDraft(null)
         },

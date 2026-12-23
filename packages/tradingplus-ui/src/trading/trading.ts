@@ -94,6 +94,8 @@ export interface Ticket {
   edit?: 'order' | 'position'
   // live edit: what the panel button runs instead of placing a new order
   commit?: (t: Ticket) => Promise<void>
+  // live edit: the values the order had when the panel opened, so a modify can say what changed
+  before?: { price?: number; qty?: number; sl?: number; tp?: number }
 }
 
 interface TradingState {
