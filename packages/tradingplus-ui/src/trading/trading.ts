@@ -559,7 +559,7 @@ export async function setLiveOrderExits(orderId: string, t: Ticket): Promise<voi
   await setOrderExits(tr, orderId, snapTicket(t))
 }
 
-/** Sends a real order. With stop loss or target it is a GTT order (executes as LIMIT), else a regular v3 order; a broker without exits gets a plain entry and the opposite orders after the fill (exitLinks.ts). */
+/** Sends a real order. With stop loss or target it is a GTT order (executes as LIMIT), else a regular v3 order; a broker without exits gets a plain entry, and the app holds the levels and closes at market after the fill (exitLinks.ts). */
 export async function placeLive(ticket: Ticket, ltp: number): Promise<void> {
   const t = snapTicket(ticket)
   const tr = getBrokerModule(brokerOfSym(t.sym))

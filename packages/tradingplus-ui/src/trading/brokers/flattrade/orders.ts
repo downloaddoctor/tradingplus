@@ -39,7 +39,7 @@ export async function placeFlattrade(t: Ticket): Promise<void> {
   await sendFlattrade(t)
 }
 
-/** Stop loss and target as opposite orders: the position book tells when the entry filled and when an exit did. */
+/** Stop loss and target held by the app: the position book tells when the entry filled and when the position is flat. */
 export const flattradeEmulated: EmulatedExits = {
   netQty: async (t) => {
     const c = flattradeTarget(t.sym)

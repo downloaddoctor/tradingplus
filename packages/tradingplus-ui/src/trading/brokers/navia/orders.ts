@@ -129,7 +129,7 @@ interface StatusRow {
 // GetLastOrderStatus code of an order that waits at the exchange
 const isWorking = (status: string | undefined): boolean => status === '1111' || status === '1113'
 
-/** Stop loss and target as opposite orders: the position book tells when the entry filled and when an exit did. */
+/** Stop loss and target held by the app: the position book tells when the entry filled and when the position is flat. */
 export const naviaEmulated: EmulatedExits = {
   moved: (id, price) => {
     const p = id.split('|')

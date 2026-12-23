@@ -22,7 +22,7 @@ export interface LiveRow {
   text: string
 }
 
-/** Stop loss and target for a broker whose orders carry none (adapter exits=false): the trading layer sends a plain entry and, once it filled, the opposite orders (exitLinks.ts). */
+/** Stop loss and target for a broker whose orders carry none (adapter exits=false): the trading layer sends a plain entry, holds the levels itself once it filled and closes at market when the price reaches one (exitLinks.ts). */
 export interface EmulatedExits {
   // signed net quantity of this ticket's instrument and product (long > 0); null when it cannot be read
   netQty(t: Ticket): Promise<number | null>
@@ -58,7 +58,7 @@ export interface BrokerModule {
   // working orders and positions under the ticket, for brokers that list them there
   rows?(key: string): Promise<LiveRow[]>
   cancelRow?(row: LiveRow): Promise<void>
-  // present = the order panel offers a stop loss and target although the broker has none: they are sent as opposite orders
+  // present = the order panel offers a stop loss and target although the broker has none: the app holds them and closes at market
   emulated?: EmulatedExits
 }
 

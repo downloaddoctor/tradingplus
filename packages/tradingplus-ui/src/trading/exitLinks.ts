@@ -3,17 +3,17 @@
 // asked only when the price reaches a level that matters:
 // - entry not filled yet: when the price reaches the entry level (a market entry: on the first tick);
 // - exits armed: when the price reaches the stop loss or the target.
-// Then the position is read; after the entry filled the opposite orders (target = LIMIT, stop loss = STOP) are sent, and once
-// the position is flat the survivor is cancelled (OCO). While the price stays at a level and the read found nothing new,
+// Then the position is read; after the entry filled the levels are only held here (the broker never gets a stop or target order), and when the price reaches one the position is closed with one MARKET order. Once
+// the position is flat the watch ends, with nothing to cancel. While the price stays at a level and the read found nothing new,
 // it is read again at most every RETRY_MS. Rules:
-// - every order is sent once and never retried; a failed exit is reported loudly instead;
-// - the watcher lives in this app: while it is closed, nothing watches (the exit orders already at the broker stay there);
+// - every order is sent once and never retried; a failed close is reported loudly instead;
+// - the watcher lives in this app: while it is closed, nothing protects the position, and a price gap can skip a level before the close goes out;
 // - a link caught mid-send after a reload is dropped, because what reached the broker is unknown.
 import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
 import { firePriceToast } from '../alerts/toastEvents'
 import { getBrokerModule } from './brokers/registry'
-import type { BrokerModule, EmulatedExits } from './brokers/registry'
+import type { BrokerModule } from './brokers/registry'
 import type { Ticket } from './trading'
 
 interface Link {
@@ -31,8 +31,6 @@ interface Link {
   // net quantity of the instrument before the entry was sent
   base: number
   phase: 'entry' | 'arming' | 'armed'
-  slId?: string
-  tpId?: string
   // id of the waiting entry order at the broker, when the link was made for an existing order
   order?: string
   // consecutive reads that found the position closed
@@ -53,7 +51,8 @@ let loading: Promise<void> | undefined
 let busy = false
 // open price streams, one per link
 const feeds = new Map<string, () => void>()
-const readAt = new Map<string, number>()
+const readAt = new Map<string, number>(),
+  lastPx = new Map<string, number>()
 
 const save = (): void => void saveKv(KEY, links)
 const held = (l: Link, net: number): number => (l.side === 'BUY' ? net - l.base : l.base - net)
@@ -75,7 +74,7 @@ export function resumeExitLinks(): Promise<void> {
       for (const l of Array.isArray(saved) ? saved : []) {
         if (l.phase === 'arming')
           firePriceToast(
-            'Exit orders were being sent when the app closed: check your order book',
+            'The stop loss / target watch was being armed when the app closed: check your position',
             l.sym
           )
         else if (now - l.made < LIFE_MS && !links.some((x) => x.id === l.id)) links.push(l)
@@ -95,14 +94,21 @@ function reached(l: Link, p: number): boolean {
     const below = (l.entryType === 'LIMIT') === long
     return below ? p <= l.entryPrice : p >= l.entryPrice
   }
-  if (l.phase !== 'armed') return false
+  return l.phase === 'armed' && hitLevel(l, p) !== undefined
+}
+
+// which exit level the price has reached: the stop loss when it moves against the position, the target when it moves with it
+function hitLevel(l: Link, p: number): 'sl' | 'tp' | undefined {
+  const long = l.side === 'BUY'
   const hit = (level: number | undefined, against: boolean): boolean =>
     level !== undefined && (against === long ? p <= level : p >= level)
-  return hit(l.sl, true) || hit(l.tp, false)
+  return hit(l.sl, true) ? 'sl' : hit(l.tp, false) ? 'tp' : undefined
 }
 
 function onTick(l: Link, p: number): void {
-  if (!(p > 0) || !reached(l, p)) return
+  if (!(p > 0)) return
+  lastPx.set(l.id, p)
+  if (!reached(l, p)) return
   const now = Date.now()
   if (now - (readAt.get(l.id) ?? 0) < RETRY_MS) return
   readAt.set(l.id, now)
@@ -129,6 +135,7 @@ function unwatch(id: string): void {
   feeds.get(id)?.()
   feeds.delete(id)
   readAt.delete(id)
+  lastPx.delete(id)
 }
 
 function start(): void {
@@ -140,24 +147,7 @@ export function haltExitLinks(): void {
   for (const id of [...feeds.keys()]) unwatch(id)
 }
 
-async function arm(l: Link, m: EmulatedExits): Promise<void> {
-  const opp: Ticket['side'] = l.side === 'BUY' ? 'SELL' : 'BUY'
-  const send = async (type: 'LIMIT' | 'STOP', price: number, name: string) => {
-    try {
-      return await m.send(
-        { sym: l.sym, side: opp, type, qty: l.qty, price, product: l.product },
-        price
-      )
-    } catch (e) {
-      firePriceToast(
-        name + ' NOT placed: ' + (e as Error).message + '. Protect the position yourself.',
-        l.sym
-      )
-      return undefined
-    }
-  }
-  if (l.sl !== undefined) l.slId = await send('STOP', l.sl, 'Stop loss')
-  if (l.tp !== undefined) l.tpId = await send('LIMIT', l.tp, 'Target')
+function arm(l: Link): void {
   l.phase = 'armed'
   save()
 }
@@ -175,31 +165,43 @@ async function step(l: Link): Promise<boolean> {
   const got = held(l, net)
   if (l.phase === 'entry') {
     if (got + EPS < l.qty) return true
-    l.phase = 'arming'
+    if (l.sl === undefined && l.tp === undefined) return false
     save()
-    await arm(l, m)
-    if (l.slId === undefined && l.tpId === undefined) return false
-    firePriceToast('Entry filled: stop loss / target orders sent', l.sym)
+    arm(l)
+    firePriceToast('Entry filled: stop loss and target are watched by this app', l.sym)
+    l.zero = 0
     return true
+  }
+  const px = lastPx.get(l.id)
+  const lv = px === undefined ? undefined : hitLevel(l, px)
+  if (got > EPS && lv !== undefined) {
+    const opp: Ticket['side'] = l.side === 'BUY' ? 'SELL' : 'BUY'
+    const name = lv === 'sl' ? 'Stop loss' : 'Target'
+    try {
+      await m.send(
+        { sym: l.sym, side: opp, type: 'MARKET', qty: got, product: l.product },
+        px as number
+      )
+      firePriceToast(name + ' reached: position closed at market', l.sym)
+    } catch (e) {
+      firePriceToast(
+        name +
+          ' reached but the close was NOT sent: ' +
+          (e as Error).message +
+          '. Close the position yourself.',
+        l.sym
+      )
+    }
+    return false
   }
   if (got > EPS) {
     l.zero = 0
     return true
   }
-  // an empty position book can be a one-off blank reply: two reads in a row before anything is cancelled
+  // an empty position book can be a one-off blank reply: two reads in a row before the watch ends
   l.zero = (l.zero ?? 0) + 1
   if (l.zero < 2) return true
-  const ids = [l.slId, l.tpId].filter((id): id is string => !!id)
-  await Promise.all(
-    ids.map((id) =>
-      m
-        .cancel(id)
-        .catch(() =>
-          firePriceToast('Could not cancel the other exit order: check your order book', l.sym)
-        )
-    )
-  )
-  firePriceToast('Position closed: the other exit order was cancelled', l.sym)
+  firePriceToast('Position closed: stop loss and target watch ended', l.sym)
   return false
 }
 
@@ -230,15 +232,30 @@ export async function tickExitLinks(): Promise<void> {
   await settle([...links])
 }
 
-/** A stop loss / target order of an armed link was modified at the broker: the link follows its new price and id, so the OCO cancel still finds it. */
+/** The stop loss or target of an armed link was edited: the link follows the new price. */
 export function moveExit(m: BrokerModule, sym: string, k: 'sl' | 'tp', price: number): void {
   let hit = false
   for (const l of links) {
     if (l.broker !== m.id || l.sym !== sym || l.phase !== 'armed') continue
-    const key = k === 'sl' ? 'slId' : 'tpId'
-    const id = l[key]
-    if (id !== undefined && m.emulated?.moved) l[key] = m.emulated.moved(id, price)
     l[k] = price
+    hit = true
+  }
+  if (hit) save()
+}
+
+/** The stop loss and target this app holds for the armed position of a symbol (none when there is no link). */
+export function linkExits(broker: string, sym: string): { sl?: number; tp?: number } | undefined {
+  const l = links.find((x) => x.broker === broker && x.sym === sym && x.phase === 'armed')
+  return l && { sl: l.sl, tp: l.tp }
+}
+
+/** A position's stop loss / target was edited (a level left out is removed): the link keeps the new levels. */
+export function setLinkExits(broker: string, sym: string, c: { sl?: number; tp?: number }): void {
+  let hit = false
+  for (const l of links) {
+    if (l.broker !== broker || l.sym !== sym || l.phase !== 'armed') continue
+    l.sl = c.sl
+    l.tp = c.tp
     hit = true
   }
   if (hit) save()

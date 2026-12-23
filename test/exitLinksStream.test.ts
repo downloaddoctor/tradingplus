@@ -91,7 +91,7 @@ afterEach(async () => {
 })
 
 describe('price-triggered exit watcher', () => {
-  it('reads the broker only when the price reaches the entry, stop loss or target level', async () => {
+  it('reads the broker only when the price reaches the entry, stop loss or target level, then closes at market', async () => {
     await placeWithExits(mod, { ...buy, type: 'LIMIT', price: 95 }, 100)
     reads = 0
     net = 10
@@ -99,22 +99,19 @@ describe('price-triggered exit watcher', () => {
     expect(reads).toBe(0)
     await tick(95)
     expect(reads).toBe(1)
-    expect(sent.slice(1).map((o) => [o.side, o.type, o.price])).toEqual([
-      ['SELL', 'STOP', 90],
-      ['SELL', 'LIMIT', 110]
-    ])
+    // armed: the app holds the levels, no exit order goes to the broker
+    expect(sent).toHaveLength(1)
     // between the levels: no read, however long it takes
     later(60_000)
     await tick(100)
     expect(reads).toBe(1)
+    // the stop loss level: one read, one market close
     await tick(90)
     expect(reads).toBe(2)
-    // the target level right after: inside the 5 s throttle
-    await tick(110)
-    expect(reads).toBe(2)
-    later(5001)
-    await tick(110)
-    expect(reads).toBe(3)
+    expect(sent.slice(1).map((o) => [o.side, o.type, o.price])).toEqual([
+      ['SELL', 'MARKET', undefined]
+    ])
+    expect(closed).toBe(1)
   })
 
   it('a market entry reads on the first tick and at most once per 5 s while nothing changed', async () => {
@@ -129,7 +126,7 @@ describe('price-triggered exit watcher', () => {
     later(5001)
     await tick(100)
     expect(reads).toBe(2)
-    expect(sent).toHaveLength(3)
+    expect(sent).toHaveLength(1)
   })
 
   it('closes the price feed when the link ends', async () => {

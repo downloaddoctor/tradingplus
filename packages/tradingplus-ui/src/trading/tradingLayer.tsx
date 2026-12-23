@@ -96,7 +96,7 @@ function PaperScope({ children }: { children: ReactNode }) {
 }
 // keyed by broker id where used, so the hooks of one broker never run in the slot of another
 function BrokerScope({ broker, children }: { broker: BrokerModule; children: ReactNode }) {
-  const raw = withExits(broker.useData())
+  const raw = withExits(broker.useData(), broker.id)
   // one tap trading: modify, cancel and close send at once, like placing
   const data = useCurrentLogin()?.oneTap ? { ...raw, confirmCancel: false } : raw
   const card = useBrokerCard(data, broker.id)
