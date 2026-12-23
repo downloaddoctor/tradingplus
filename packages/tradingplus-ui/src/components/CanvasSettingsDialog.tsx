@@ -1,18 +1,19 @@
 import { fieldCls, GHOST_BTN } from './Field'
 
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { THEME_DEFAULTS, useStore } from '../state/store'
 import { Dropdown } from './Dropdown'
 import type { CanvasSettings } from '../state/store'
 import { TIMEZONES } from '../bars/timezones'
-import { fireTestToasts } from './AlertToasts'
 import { Icon } from './Icon'
 import { Popup, PopupItem } from './Popup'
 import { Modal } from './Modal'
 import { CheckRow, Color, Row, label, section } from './canvasSettingsParts'
 import { EditorPage, ThemePage } from './canvasThemePages'
 import { gridFor } from '../state/persist'
-import { PopupGallery, TestDialogButtons } from './ModalGallery'
+const TestingPage = lazy(() =>
+  import('./canvasTestingPage').then((m) => ({ default: m.TestingPage }))
+)
 
 const ALL_PAGES = ['Theme', 'Editor', 'Symbol', 'Scales', 'Canvas', 'Alerts', 'Testing'] as const
 // the Testing page exists only with ?testing=true in the address
@@ -23,7 +24,6 @@ const PRECISIONS = ['default', '0', '1', '2', '3', '4', '5', '6', '7', '8']
 
 const numField = 'w-24 ' + fieldCls()
 const selCls = 'w-48 max-md:w-40 ' + fieldCls()
-const ghostBtn = GHOST_BTN
 
 const ICONS: Record<Page, string> = {
   Symbol: 'candlestick-chart',
@@ -243,21 +243,9 @@ export function CanvasSettingsDialog({
           {page === 'Theme' && <ThemePage onModeChange={() => setDraft(null)} />}
           {page === 'Editor' && <EditorPage />}
           {page === 'Testing' && (
-            <>
-              <div className={section + ' !mt-2'}>Test notifications</div>
-              <Row name="Alert toast">
-                <button type="button" onClick={() => fireTestToasts(1)} className={ghostBtn}>
-                  Test toast
-                </button>
-                <button type="button" onClick={() => fireTestToasts(3)} className={ghostBtn}>
-                  Test 3 toasts
-                </button>
-              </Row>
-              <div className={section}>Test dialogs</div>
-              <TestDialogButtons />
-              <div className={section}>Popup list</div>
-              <PopupGallery />
-            </>
+            <Suspense fallback={null}>
+              <TestingPage />
+            </Suspense>
           )}
           {page === 'Canvas' && (
             <>

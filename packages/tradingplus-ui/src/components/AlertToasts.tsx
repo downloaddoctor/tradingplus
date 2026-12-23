@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Bar } from '@tradingplus/chart-engine'
 import { formatPrice } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
@@ -8,6 +9,7 @@ import { pageUnseen, showNotification } from '../alerts/notify'
 import { PRICE_EVENT, PRICE_FLASH_MS, firePriceToast } from '../alerts/toastEvents'
 import type { OrderKind, PriceToast, ToastExtra } from '../alerts/toastEvents'
 import { fmtClock as clock } from '../trading/format'
+import { heldToast, rejectToast, tradeToast } from '../trading/tradeToasts'
 
 // the toast API lives in alerts/toastEvents.ts; re-exported for the components that already import it from here
 export { firePriceToast }
@@ -40,7 +42,8 @@ const ORDER_ICON: Record<OrderKind, [string, string]> = {
   modified: ['var(--color-up)', 'm5 12 5 5 9-10'],
   executed: ['var(--color-up)', 'm5 12 5 5 9-10'],
   cancelled: ['var(--color-muted)', 'M6 6l12 12M18 6 6 18'],
-  rejected: ['var(--color-down)', 'M12 7v6M12 17h.01']
+  rejected: ['var(--color-down)', 'M12 7v6M12 17h.01'],
+  held: ['#d99a1e', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z']
 }
 
 interface AlertToastsProps {
@@ -92,6 +95,62 @@ export function fireTestToasts(n: number): void {
       window.dispatchEvent(new CustomEvent<string>(TEST_EVENT, { detail: price }))
     }, i * 400)
   }
+}
+
+/** Fires one sample of every toast kind (Settings → Testing), a few hundred ms apart, so all the cards can be compared at once. */
+export function fireAllTestToasts(): void {
+  const sym = 'navia:RVNL-EQ'
+  const samples: Array<() => void> = [
+    () => firePriceToast('RVNL-EQ Crossing 182.95', sym),
+    () =>
+      tradeToast({
+        kind: 'placed',
+        title: 'Order sent to your broker for',
+        symbol: sym,
+        side: 'BUY',
+        detail: '1 limit'
+      }),
+    () =>
+      tradeToast({
+        kind: 'modified',
+        title: 'Order modified on',
+        symbol: sym,
+        side: 'BUY',
+        detail: 'order',
+        before: { price: 182.95, qty: 1, sl: 180 },
+        after: { price: 182.75, qty: 2, sl: 179.5, tp: 190 }
+      }),
+    () =>
+      tradeToast({
+        kind: 'executed',
+        title: 'Limit order executed on',
+        symbol: sym,
+        side: 'BUY',
+        detail: '1 at 182.75'
+      }),
+    () =>
+      tradeToast({ kind: 'cancelled', title: 'Cancel request sent for', symbol: sym, side: 'BUY' }),
+    () => rejectToast(sym, 'Cannot place MIS orders at this time', 'BUY', '1 limit'),
+    () =>
+      heldToast(sym, 'Exits armed', 'Entry filled: this app watches the stop loss and target', {
+        side: 'BUY',
+        quiet: true
+      }),
+    () =>
+      heldToast(sym, 'Stop loss hit', 'App-held level reached: position closed at market', {
+        side: 'SELL'
+      }),
+    () =>
+      heldToast(
+        sym,
+        'Exit watch ended',
+        'Position closed: stop loss and target no longer watched',
+        {
+          quiet: true
+        }
+      )
+  ]
+  samples.forEach((fire, i) => window.setTimeout(fire, i * 400))
 }
 
 const svgProps = {
@@ -254,7 +313,7 @@ export const AlertToasts = memo(function AlertToasts({
 
   const push = useCallback(
     (titles: string[], sym?: string, kind?: OrderKind, extra?: ToastExtra) => {
-      beep()
+      if (!extra?.quiet) beep()
       useStore
         .getState()
         .addAlertLog(titles.map((title) => ({ title, symbol: sym ?? symRef.current })))
@@ -374,8 +433,8 @@ export const AlertToasts = memo(function AlertToasts({
   const many = toasts.length > 1
   const shown = many && !expanded ? toasts.slice(-1) : toasts
   const close = (id: number) => dismiss([id])
-  return (
-    <div className="pointer-events-none absolute bottom-8 start-3 z-[var(--z-sheet)] flex max-h-[85%] w-64 flex-col gap-2">
+  return createPortal(
+    <div className="pointer-events-none fixed bottom-10 start-3 z-[var(--z-login)] flex max-h-[85%] w-64 flex-col gap-2">
       {many && (
         <div className="pointer-events-auto relative z-[var(--z-chart-base)] -mb-[14px] flex shrink-0 items-center justify-end gap-2 pe-2">
           <button
@@ -432,6 +491,7 @@ export const AlertToasts = memo(function AlertToasts({
           </div>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 })

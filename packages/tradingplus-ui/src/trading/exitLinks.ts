@@ -12,6 +12,7 @@
 import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
 import { firePriceToast } from '../alerts/toastEvents'
+import { heldToast } from './tradeToasts'
 import { getBrokerModule } from './brokers/registry'
 import type { BrokerModule } from './brokers/registry'
 import type { Ticket } from './trading'
@@ -174,7 +175,10 @@ async function step(l: Link): Promise<boolean> {
     if (l.sl === undefined && l.tp === undefined) return false
     save()
     arm(l)
-    firePriceToast('Entry filled: stop loss and target are watched by this app', l.sym)
+    heldToast(l.sym, 'Exits armed', 'Entry filled: this app watches the stop loss and target', {
+      side: l.side,
+      quiet: true
+    })
     l.zero = 0
     return true
   }
@@ -188,7 +192,9 @@ async function step(l: Link): Promise<boolean> {
         { sym: l.sym, side: opp, type: 'MARKET', qty: got, product: l.product },
         px as number
       )
-      firePriceToast(name + ' reached: position closed at market', l.sym)
+      heldToast(l.sym, name + ' hit', 'App-held level reached: position closed at market', {
+        side: opp
+      })
     } catch (e) {
       firePriceToast(
         name +
@@ -207,7 +213,9 @@ async function step(l: Link): Promise<boolean> {
   // an empty position book can be a one-off blank reply: two reads in a row before the watch ends
   l.zero = (l.zero ?? 0) + 1
   if (l.zero < 2) return true
-  firePriceToast('Position closed: stop loss and target watch ended', l.sym)
+  heldToast(l.sym, 'Exit watch ended', 'Position closed: stop loss and target no longer watched', {
+    quiet: true
+  })
   return false
 }
 

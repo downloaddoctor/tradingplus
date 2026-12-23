@@ -54,6 +54,21 @@ export function tradeToast(t: {
   })
 }
 
+/** Stop loss / target held by this app (not by the broker): its own amber card, so it reads apart from the broker's order toasts. */
+export function heldToast(
+  symbol: string,
+  head: string,
+  note: string,
+  opts: { side?: Side; quiet?: boolean } = {}
+): void {
+  firePriceToast(head + ' · ' + note, symbol, 'held', {
+    head,
+    side: opts.side,
+    note,
+    quiet: opts.quiet
+  })
+}
+
 /** A refused order or close: the broker's reason is shown wrapped on the card, not cut to one line. */
 export function rejectToast(symbol: string, why: unknown, side?: Side, detail?: string): void {
   tradeToast({
