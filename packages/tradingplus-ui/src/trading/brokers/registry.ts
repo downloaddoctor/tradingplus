@@ -28,10 +28,6 @@ export interface EmulatedExits {
   netQty(t: Ticket): Promise<number | null>
   // sends one plain order, once, and returns its order id ('' when the reply has none); throws on rejection
   send(t: Ticket, ltp: number): Promise<string>
-  // cancels a waiting order by the id send returned
-  cancel(id: string): Promise<void>
-  // the id of a waiting order after its price was modified at the broker (ids that carry the price change; absent = id stays)
-  moved?(id: string, price: number): string
 }
 
 export interface BrokerModule {

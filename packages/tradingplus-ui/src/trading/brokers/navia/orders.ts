@@ -1,7 +1,5 @@
 import {
   naviaAccount,
-  naviaCall,
-  naviaCancelOrder,
   naviaOrderMargin,
   naviaPlaceOrder,
   naviaPositions
@@ -114,28 +112,8 @@ export async function placeNavia(t: Ticket, ltp: number): Promise<void> {
   await sendNavia(t, square)
 }
 
-interface StatusRow {
-  remarks?: string
-  tsym?: string
-  trantype?: string
-  qty?: number
-  prc?: number
-  trgprc?: number
-  ordno?: string
-  cl_ord_id?: string
-  status?: string
-}
-
-// GetLastOrderStatus code of an order that waits at the exchange
-const isWorking = (status: string | undefined): boolean => status === '1111' || status === '1113'
-
 /** Stop loss and target held by the app: the position book tells when the entry filled and when the position is flat. */
 export const naviaEmulated: EmulatedExits = {
-  moved: (id, price) => {
-    const p = id.split('|')
-    p[3] = String(price)
-    return p.join('|')
-  },
   netQty: async (t) => {
     const target = naviaTarget(t.sym)
     if (!target) return null
@@ -151,33 +129,5 @@ export const naviaEmulated: EmulatedExits = {
   send: async (t) => {
     const target = naviaTarget(t.sym)
     return sendNavia(t, target ? await closesPosition(t, target.tsym) : false)
-  },
-  cancel: async (id) => {
-    const [tsym, side, type, price, qty, tag] = id.split('|')
-    const a = naviaAccount()
-    if (!a) throw new Error('Navia not logged in')
-    const r = await naviaCall<{
-      Status?: string
-      Message?: string
-      ResponceDataObject?: { AllOrders?: StatusRow[] } | null
-    }>('GetLastOrderStatus', { ...a, prd: '', status: 'ORDER' })
-    if (r.Status && r.Status.toUpperCase() !== 'OK') throw new Error(r.Message ?? 'Navia error')
-    const want = Number(price)
-    const all = r.ResponceDataObject?.AllOrders ?? []
-    // the remark finds the order even after a modify moved its price; the name is the fallback when the book does not return it
-    const tagged = tag ? all.find((x) => isWorking(x.status) && x.remarks === tag) : undefined
-    const o =
-      tagged ??
-      all.find(
-        (x) =>
-          isWorking(x.status) &&
-          x.tsym === tsym &&
-          x.trantype?.toUpperCase() === (side === 'BUY' ? 'BUY' : 'SELL') &&
-          x.qty === Number(qty) &&
-          (type === 'MARKET' || (type === 'STOP' ? x.trgprc : x.prc) === want)
-      )
-    // no working order of that name: it filled or was cancelled already, nothing to cancel
-    if (!o?.ordno) return
-    await naviaCancelOrder({ ...a, ordno: o.ordno, cl_ord_id: o.cl_ord_id ?? '' })
   }
 }

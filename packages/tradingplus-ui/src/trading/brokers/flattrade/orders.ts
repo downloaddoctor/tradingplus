@@ -1,8 +1,4 @@
-import {
-  flattradeCall,
-  flattradeCancelOrder,
-  flattradePlaceOrder
-} from '@tradingplus/data-adapters'
+import { flattradeCall, flattradePlaceOrder } from '@tradingplus/data-adapters'
 import type { Ticket } from '../../trading'
 import type { EmulatedExits } from '../registry'
 
@@ -55,8 +51,5 @@ export const flattradeEmulated: EmulatedExits = {
       return null
     }
   },
-  send: (t) => sendFlattrade(t),
-  cancel: async (id) => {
-    await flattradeCancelOrder(id)
-  }
+  send: (t) => sendFlattrade(t)
 }
