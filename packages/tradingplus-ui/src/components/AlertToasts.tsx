@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFullscreen } from './useFullscreen'
 import type { Bar } from '@tradingplus/chart-engine'
 import { formatPrice } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
@@ -294,6 +295,7 @@ export const AlertToasts = memo(function AlertToasts({
   const keyRef = useRef(resetKey)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [expanded, setExpanded] = useState(false)
+  const fullscreen = useFullscreen()
   const seen = useRef(new Set<string>())
   // sources whose first result was already recorded as baseline (per symbol, interval and live/replay mode)
   const seededSrc = useRef(new Set<string>())
@@ -434,7 +436,14 @@ export const AlertToasts = memo(function AlertToasts({
   const shown = many && !expanded ? toasts.slice(-1) : toasts
   const close = (id: number) => dismiss([id])
   return createPortal(
-    <div className="pointer-events-none fixed bottom-10 start-10 z-[var(--z-login)] flex max-h-[85%] w-64 flex-col gap-2">
+    <div
+      className={
+        'pointer-events-none fixed bottom-10 z-[var(--z-login)] flex max-h-[85%] w-64 flex-col gap-2 ' +
+        (fullscreen
+          ? 'start-5'
+          : 'start-5 max-md:bottom-[calc(85px+env(safe-area-inset-bottom))] md:start-16')
+      }
+    >
       {many && (
         <div className="pointer-events-auto relative z-[var(--z-chart-base)] -mb-[14px] flex shrink-0 items-center justify-end gap-2 pe-2">
           <button
