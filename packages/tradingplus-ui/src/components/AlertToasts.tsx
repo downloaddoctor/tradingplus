@@ -25,7 +25,7 @@ interface AlertSource {
   offset: number
 }
 
-interface Toast {
+export interface Toast {
   id: number
   title: string
   at: string
@@ -160,7 +160,7 @@ const svgProps = {
   strokeLinejoin: 'round' as const
 }
 
-function ToastCard({
+export function ToastCard({
   toast,
   symbol,
   onEdit,
@@ -316,7 +316,7 @@ export const AlertToasts = memo(function AlertToasts({
       if (!extra?.quiet) beep()
       useStore
         .getState()
-        .addAlertLog(titles.map((title) => ({ title, symbol: sym ?? symRef.current })))
+        .addAlertLog(titles.map((title) => ({ title, symbol: sym ?? symRef.current, kind, extra })))
       // away from the page: also raise a system notification
       if (pageUnseen()) {
         for (const t of titles) void showNotification(instrumentLabel(sym ?? symRef.current), t)
@@ -434,7 +434,7 @@ export const AlertToasts = memo(function AlertToasts({
   const shown = many && !expanded ? toasts.slice(-1) : toasts
   const close = (id: number) => dismiss([id])
   return createPortal(
-    <div className="pointer-events-none fixed bottom-10 start-3 z-[var(--z-login)] flex max-h-[85%] w-64 flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-10 start-10 z-[var(--z-login)] flex max-h-[85%] w-64 flex-col gap-2">
       {many && (
         <div className="pointer-events-auto relative z-[var(--z-chart-base)] -mb-[14px] flex shrink-0 items-center justify-end gap-2 pe-2">
           <button

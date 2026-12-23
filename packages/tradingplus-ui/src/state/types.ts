@@ -276,7 +276,31 @@ export const DEFAULT_CANVAS_SETTINGS: CanvasSettings = {
   toastAutoHide: true
 }
 
+export type OrderKind = 'placed' | 'modified' | 'cancelled' | 'executed' | 'rejected' | 'held'
+
+/** One changed field of a modified order: the card shows 'label  from → to'. */
+export interface ToastChange {
+  label: string
+  from?: number
+  to?: number
+}
+
+/** Structured part of an order toast: the card shows it instead of the plain title line. */
+export interface ToastExtra {
+  // what happened, e.g. 'Order modified'
+  head?: string
+  side?: 'BUY' | 'SELL'
+  detail?: string
+  // longer text shown wrapped under the headline, e.g. why the broker refused an order
+  note?: string
+  // true = no beep (a follow-up of a toast that already beeped)
+  quiet?: boolean
+  changes?: ToastChange[]
+}
+
 export type AlertLogEntry = {
+  kind?: OrderKind
+  extra?: ToastExtra
   id: string
   title: string
   symbol: string

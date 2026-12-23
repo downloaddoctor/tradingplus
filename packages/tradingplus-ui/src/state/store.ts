@@ -100,7 +100,7 @@ export interface AppState {
   setChartSymbol: (symbol: string) => void
   firingAlerts: string[]
   alertLog: AlertLogEntry[]
-  addAlertLog: (items: { title: string; symbol: string }[]) => void
+  addAlertLog: (items: Pick<AlertLogEntry, 'title' | 'symbol' | 'kind' | 'extra'>[]) => void
   clearAlertLog: () => void
   triggerPriceAlert: (id: string) => void
   addPriceAlert: (price: number) => void

@@ -50,6 +50,8 @@ export function alertsSlice(set: StoreApi<AppState>['setState']): Pick<AppState,
           id: now + '-' + i + '-' + Math.random().toString(36).slice(2, 6),
           title: it.title,
           symbol: it.symbol,
+          kind: it.kind,
+          extra: it.extra,
           time: now
         }))
         return { alertLog: saveAlertLog([...state.alertLog, ...added].slice(-ALERT_LOG_MAX)) }
