@@ -12,8 +12,10 @@ import {
   placeLive,
   placePaper,
   tradeKey,
+  forBroker,
   useTrading,
-  warmFor
+  warmFor,
+  warmKinds
 } from './trading'
 import type { PaperState } from './paperEngine'
 import type { BrokerMargin, LiveRow, Ticket } from './trading'
@@ -63,10 +65,10 @@ const paper: AccountAdapter = {
   caps: { trade: true, editOrders: true, real: false },
   blocked: () => (useTrading.getState().loaded ? null : 'Loading paper account'),
   exits: () => true,
-  reject: paperReject,
+  reject: (t, ltp) => paperReject(forBroker(t), ltp),
   margin: async (t, ltp) => {
     await warmFor(t)
-    return paperMargin(t, ltp)
+    return paperMargin(forBroker(t), ltp)
   },
   place: (t, ltp) => {
     const id = t.orderId
@@ -78,7 +80,7 @@ const paper: AccountAdapter = {
       }
       useTrading.getState().update((s) => ({ ...s, orders: s.orders.filter((o) => o.id !== id) }))
     }
-    return warmFor(t).then(() => placePaper(t, ltp))
+    return warmFor(t).then(() => placePaper(forBroker(t), ltp))
   },
   marksOf: (p) => p.marks ?? NONE,
   label: () => 'Demo',
@@ -97,9 +99,13 @@ const live: AccountAdapter = {
         : null,
   exits: exitsOffered,
   reject: () => null,
-  margin: (t, ltp) => brokerMargin(t, ltp),
+  margin: async (t, ltp) => {
+    await warmKinds([t.sym])
+    return brokerMargin(forBroker(t), ltp)
+  },
   place: async (t, ltp) => {
-    await placeLive(t, ltp)
+    await warmKinds([t.sym])
+    await placeLive(forBroker(t), ltp)
     return true
   },
   marksOf: () => NONE,

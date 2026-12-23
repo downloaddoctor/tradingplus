@@ -4,7 +4,7 @@ import { formatPrice } from '@tradingplus/chart-engine'
 import type { Viewport } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
 import { isIndianSym, restingType } from '../trading/tradingApi'
-import { snapPrice, useTrading, usePrice } from '../trading/trading'
+import { snapPrice, useTrading, usePrice, useOrderRules } from '../trading/trading'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
 import { firePriceToast } from '../alerts/toastEvents'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -44,6 +44,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
   }, [loadPending])
   const draft = useTrading((s) => s.draft)
   const setDraft = useTrading((s) => s.setDraft)
+  const unit = useOrderRules(symbol).unit ?? 1
   const replaying = useStore((s) => s.replay.active || s.replay.picking)
   const mine = draft && draft.sym === symbol ? draft : null
   const importedKey = symKey(symbol.slice(symbol.indexOf(':') + 1))
@@ -203,7 +204,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       groups.push({
         key: 'draft',
         side: mine.side,
-        qty: mine.qty,
+        qty: Math.round(mine.qty * unit * 1e8) / 1e8,
         labelAt: (v) =>
           (mine.orderId ? 'Edit ' : 'New ') +
           (mine.side === 'BUY' ? 'buy ' : 'sell ') +
@@ -309,7 +310,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         sym: symbol,
         side: acct.net > 0 ? 'BUY' : 'SELL',
         type: 'MARKET',
-        qty: Math.abs(acct.net),
+        qty: Math.max(1, Math.round(Math.abs(acct.net) / unit)),
         price: acct.avg,
         sl: exits?.sl,
         tp: exits?.tp,
@@ -330,7 +331,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       sym: symbol,
       side,
       type: ltp === null ? 'LIMIT' : restingType(side, o.price!, ltp),
-      qty: o.qty ?? (Number(o.text) || 0),
+      qty: Math.max(1, Math.round((o.qty ?? (Number(o.text) || 0)) / unit)),
       price: o.price!,
       sl: o.sl,
       tp: o.tp,
@@ -340,7 +341,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       commit: (t) =>
         modify({
           price: t.price ?? o.price!,
-          qty: t.qty,
+          qty: Math.round(t.qty * unit * 1e8) / 1e8,
           type: t.type === 'MARKET' ? undefined : t.type,
           sl: t.sl,
           tp: t.tp

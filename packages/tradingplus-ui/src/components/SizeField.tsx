@@ -31,6 +31,8 @@ interface Props {
   step: number
   // smallest order size (the lot)
   min: number
+  // real size of one counted unit (0.01 for crypto)
+  unit: number
   // the field was left: the caller puts an empty or too small size back to the minimum
   onCommit: () => void
   over: boolean
@@ -68,10 +70,10 @@ export function SizeField(p: Props) {
   const perUnit = (m: Mode): number | null => {
     if (m === 'units') return 1
     if (!p.price) return null
-    const margin = p.price / p.lev
+    const margin = (p.price * p.unit) / p.lev
     if (m === 'margin') return margin
     if (m === 'pct') return p.available > 0 ? (margin * 100) / p.available : null
-    const risk = p.sl === undefined ? 0 : Math.abs(p.price - p.sl)
+    const risk = p.sl === undefined ? 0 : Math.abs(p.price - p.sl) * p.unit
     if (!(risk > 0)) return null
     if (m === 'riskCcy') return risk
     return p.available > 0 ? (risk * 100) / p.available : null

@@ -106,9 +106,10 @@ export function OrderPanel(p: Props) {
   const whole = true
   // smallest order size and step: one lot, always a whole number of units
   const minQty = rules.lot
+  const unit = rules.unit ?? 1
   const ref = ticket.type === 'MARKET' ? ltp : (ticket.price ?? null)
   const qty = ticket.qty
-  const value = ref !== null && Number.isFinite(qty) ? qty * ref : null
+  const value = ref !== null && Number.isFinite(qty) ? qty * unit * ref : null
   const typeIdx = TYPES.indexOf(ticket.type)
 
   // the account tells margin, leverage and charges of this exact order (per symbol, from the broker): asked again shortly after every change
@@ -171,7 +172,7 @@ export function OrderPanel(p: Props) {
   }
   const fromMargin = (m: number) => {
     if (!ref || !(m >= 0)) return
-    const q = (m * lev) / ref
+    const q = (m * lev) / (ref * unit)
     // rounded down so 100% never exceeds the available margin
     setQ(q)
   }
@@ -195,11 +196,11 @@ export function OrderPanel(p: Props) {
   // what the exits are worth at this size, and their ratio
   const reward =
     ticket.tp !== undefined && ref !== null && Number.isFinite(qty)
-      ? Math.abs(ticket.tp - ref) * qty
+      ? Math.abs(ticket.tp - ref) * qty * unit
       : null
   const risk =
     ticket.sl !== undefined && ref !== null && Number.isFinite(qty)
-      ? Math.abs(ref - ticket.sl) * qty
+      ? Math.abs(ref - ticket.sl) * qty * unit
       : null
   const ratio = reward !== null && risk !== null && risk > 0 ? reward / risk : null
 
@@ -423,6 +424,7 @@ export function OrderPanel(p: Props) {
           whole={whole}
           step={minQty}
           min={minQty}
+          unit={unit}
           onCommit={() => {
             setQ(qty)
           }}

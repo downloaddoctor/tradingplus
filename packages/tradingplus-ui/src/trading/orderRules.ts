@@ -6,6 +6,8 @@ export interface OrderRules {
   tick: number
   // quantity goes in multiples of the lot, the lot is also the minimum
   lot: number
+  // real size of one counted unit (0.01 for crypto, else 1): real size = units x unit
+  unit?: number
   maxQty?: number
   minPrice?: number
   maxPrice?: number
