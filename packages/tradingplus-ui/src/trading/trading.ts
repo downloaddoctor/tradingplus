@@ -12,6 +12,7 @@ import { emptyPaper, fill, tick } from './paperEngine'
 import { tradeToast } from './tradeToasts'
 import { firePriceToast } from '../alerts/toastEvents'
 import { DEFAULTS, useTradeSettings } from './tradeSettings'
+import type { MarginKind, MarginProfile } from './tradeSettings'
 import type { PaperState, Side } from './paperEngine'
 import type { OrderRules } from './orderRules'
 
@@ -231,64 +232,70 @@ const newId = (): string =>
     ? crypto.randomUUID()
     : Date.now().toString(36) + Math.random().toString(36).slice(2)
 
-// Margin and leverage are one thing, and per symbol: the provider reports it, else the class of the instrument decides, else 1.
-// warmLeverage fills this; the demo account reads it synchronously.
-const symLeverage = new Map<string, { reported?: number; type?: string }>()
+// The demo account has its own margin and charges per kind of instrument, set by the user (tradeSettings.profiles), like each real broker has its own.
+// warmKinds learns the instrument type of a symbol (async); the demo account then reads it synchronously.
+const kinds = new Map<string, string | undefined>()
 
-/** Class default when a provider reports no leverage: crypto 400x, forex 2000x, stocks 5x intraday and 1x delivery. */
-function classLeverage(type: string | undefined, product: string): number {
-  const t = (type ?? '').toUpperCase()
-  if (t.includes('CRYPTO')) return 400
-  if (t === 'CURRENCY' || t === 'FOREX') return 2000
-  if (t === 'EQUITY' || t === 'ETF') return product === 'I' ? 5 : 1
-  return 1
+/** Which demo margin profile applies: the kind of the instrument, and for stocks the product. */
+export function kindOf(sym: string, product: string): MarginKind {
+  const t = (kinds.get(sym) ?? '').toUpperCase()
+  if (t.includes('CRYPTO')) return 'crypto'
+  if (t === 'CURRENCY' || t === 'FOREX') return 'forex'
+  if (t === 'FUTURE') return 'future'
+  if (t === 'OPTION') return 'option'
+  if (t === 'EQUITY' || t === 'ETF') return product === 'I' ? 'stockI' : 'stockD'
+  return 'other'
 }
 
-/** Leverage of a symbol for the demo account (1 until warmLeverage has seen it). */
-export function leverageOf(sym: string, product: string): number {
-  const c = symLeverage.get(sym)
-  if (!c) return 1
-  return c.reported && c.reported >= 1 ? c.reported : classLeverage(c.type, product)
+/** The demo margin profile (leverage and charges) of a symbol. */
+export function profileOf(sym: string, product: string): MarginProfile {
+  const p = useTradeSettings.getState().profiles[kindOf(sym, product)]
+  return { ...p, leverage: p.leverage >= 1 ? p.leverage : 1 }
 }
 
-/** Asks the providers for the leverage and class of these symbols and remembers the answers. */
-export async function warmLeverage(syms: string[]): Promise<void> {
+/** Remembers the instrument type of these symbols. */
+export async function warmKinds(syms: string[]): Promise<void> {
   await Promise.all(
-    syms.map(async (sym) => {
+    [...new Set(syms)].map(async (sym) => {
       const i = await market.info(sym).catch(() => null)
-      symLeverage.set(sym, { reported: i?.leverage, type: i?.type })
+      kinds.set(sym, i?.type)
     })
   )
 }
 
-/** The margin the demo account has left: capital plus realized profit minus the margin its open positions hold, each at its own symbol's leverage. */
+/** warmKinds for an order about to be margined or placed, and for every open demo position. */
+export const warmFor = (t: Ticket): Promise<void> =>
+  warmKinds([t.sym, ...Object.keys(useTrading.getState().paper.positions)])
+
+/** The margin the demo account has left: capital plus realized profit minus the margin its open positions hold, each at the leverage of its own kind. */
 export function paperFunds(
   paper: ReturnType<typeof useTrading.getState>['paper'],
   capital: number
 ): { available: number } {
   const held = Object.entries(paper.positions).reduce(
-    (a, [sym, x]) => a + (Math.abs(x.qty) * x.avg) / leverageOf(sym, 'I'),
+    (a, [sym, x]) => a + (Math.abs(x.qty) * x.avg) / profileOf(sym, 'I').leverage,
     0
   )
   return { available: Math.max(0, capital + paper.realized - held) }
 }
 
-/** What the demo account answers for an order, in the shape the live brokers answer: the margin it needs at the demo leverage and the margin left (no charges are simulated). The part that closes a held position needs none. */
+/** What the demo account answers for an order, in the shape the live brokers answer: margin = trade value / leverage and charges = percent of the value plus a flat fee, both from the user's profile of this kind of instrument. The part that closes a held position needs no margin. */
 export function paperMargin(t: Ticket, ltp: number): BrokerMargin {
   const { paper } = useTrading.getState()
   const { capital } = useTradeSettings.getState()
   const funds = paperFunds(paper, capital)
-  const lev = leverageOf(t.sym, t.product)
+  const prof = profileOf(t.sym, t.product)
   const price = t.type === 'MARKET' ? ltp : Number(t.price)
   const pos = paper.positions[t.sym]
   const signed = t.side === 'BUY' ? t.qty : -t.qty
   const closes =
     pos && Math.sign(pos.qty) !== Math.sign(signed) ? Math.min(Math.abs(pos.qty), t.qty) : 0
+  const value = t.qty * price
   return {
-    required: ((t.qty - closes) * price) / lev,
+    required: ((t.qty - closes) * price) / prof.leverage,
     available: funds.available,
-    charges: 0,
-    leverage: lev
+    charges: Math.round(((value * prof.chargePct) / 100 + prof.chargeFlat) * 100) / 100,
+    leverage: prof.leverage
   }
 }
 

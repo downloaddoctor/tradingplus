@@ -152,7 +152,7 @@ export function OrderPanel(p: Props) {
 
   // the broker's own figure wins; the demo account simulates none, so it shows the estimate
   const estimate =
-    rated && !(live && brokerMargin) && value !== null
+    rated && !brokerMargin && value !== null
       ? estimateCharges(segment, side, value, brokerage)
       : null
 

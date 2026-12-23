@@ -13,7 +13,7 @@ import {
   placePaper,
   tradeKey,
   useTrading,
-  warmLeverage
+  warmFor
 } from './trading'
 import type { PaperState } from './paperEngine'
 import type { BrokerMargin, LiveRow, Ticket } from './trading'
@@ -65,7 +65,7 @@ const paper: AccountAdapter = {
   exits: () => true,
   reject: paperReject,
   margin: async (t, ltp) => {
-    await warmLeverage([t.sym, ...Object.keys(useTrading.getState().paper.positions)])
+    await warmFor(t)
     return paperMargin(t, ltp)
   },
   place: (t, ltp) => {
@@ -78,9 +78,7 @@ const paper: AccountAdapter = {
       }
       useTrading.getState().update((s) => ({ ...s, orders: s.orders.filter((o) => o.id !== id) }))
     }
-    return warmLeverage([t.sym, ...Object.keys(useTrading.getState().paper.positions)]).then(() =>
-      placePaper(t, ltp)
-    )
+    return warmFor(t).then(() => placePaper(t, ltp))
   },
   marksOf: (p) => p.marks ?? NONE,
   label: () => 'Demo',
