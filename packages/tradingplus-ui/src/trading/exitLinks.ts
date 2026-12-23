@@ -46,6 +46,7 @@ const LIFE_MS = 20 * 3600 * 1000
 // the least time between two reads for one link while its price level stays reached
 const RETRY_MS = 5000
 const EPS = 1e-6
+const KEEP_OPEN = 'Stop loss / target are sent after the entry fills, by this app: keep it open'
 
 let links: Link[] = []
 let loading: Promise<void> | undefined
@@ -56,6 +57,7 @@ const readAt = new Map<string, number>()
 
 const save = (): void => void saveKv(KEY, links)
 const held = (l: Link, net: number): number => (l.side === 'BUY' ? net - l.base : l.base - net)
+const newId = (): string => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
 const probe = (l: Link): Ticket => ({
   sym: l.sym,
   side: l.side,
@@ -66,19 +68,21 @@ const probe = (l: Link): Ticket => ({
 
 /** Reads the saved links; call once the app is up (placeWithExits calls it too). */
 export function resumeExitLinks(): Promise<void> {
-  loading ??= loadKv<Link[]>(KEY, []).then((saved) => {
-    const now = Date.now()
-    for (const l of saved) {
-      if (l.phase === 'arming')
-        firePriceToast(
-          'Exit orders were being sent when the app closed: check your order book',
-          l.sym
-        )
-      else if (now - l.made < LIFE_MS) links.push(l)
-    }
-    save()
-    start()
-  })
+  loading ??= loadKv<Link[]>(KEY, [])
+    .catch(() => [] as Link[])
+    .then((saved) => {
+      const now = Date.now()
+      for (const l of Array.isArray(saved) ? saved : []) {
+        if (l.phase === 'arming')
+          firePriceToast(
+            'Exit orders were being sent when the app closed: check your order book',
+            l.sym
+          )
+        else if (now - l.made < LIFE_MS && !links.some((x) => x.id === l.id)) links.push(l)
+      }
+      save()
+      start()
+    })
   return loading
 }
 
@@ -240,6 +244,45 @@ export function moveExit(m: BrokerModule, sym: string, k: 'sl' | 'tp', price: nu
   if (hit) save()
 }
 
+// the one check of a ticket's exits: a usable size, and the stop loss below (above for a sell) and the target above (below) the entry level
+function checkExits(t: Ticket, ref: number | undefined): void {
+  if (!(t.qty > 0)) throw new Error('Quantity must be above zero')
+  if (ref === undefined) return
+  if (!(ref > 0)) throw new Error('No price to check the stop loss / target against')
+  const dir = t.side === 'BUY' ? 1 : -1
+  if (t.sl !== undefined && (ref - t.sl) * dir <= 0)
+    throw new Error('Stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' the entry price')
+  if (t.tp !== undefined && (t.tp - ref) * dir <= 0)
+    throw new Error('Target must be ' + (dir > 0 ? 'above' : 'below') + ' the entry price')
+}
+
+// the entry level of a ticket for a link: a market entry has none
+const levelOf = (t: Ticket): number | undefined => (t.type === 'MARKET' ? undefined : t.price)
+
+// the one way a link is made and watched; order = the waiting entry order that already exists at the broker
+function track(m: BrokerModule, t: Ticket, base: number, order?: string): void {
+  const link: Link = {
+    id: newId(),
+    broker: m.id,
+    sym: t.sym,
+    side: t.side,
+    qty: t.qty,
+    product: t.product,
+    sl: t.sl,
+    tp: t.tp,
+    entryType: t.type,
+    entryPrice: levelOf(t),
+    base,
+    phase: 'entry',
+    made: Date.now(),
+    order
+  }
+  links.push(link)
+  save()
+  watch(link)
+  firePriceToast(KEEP_OPEN, t.sym)
+}
+
 /** Creates, updates or removes the exits that follow a waiting entry order that already exists at the broker (edit from the order panel). */
 export async function setOrderExits(m: BrokerModule, orderId: string, t: Ticket): Promise<void> {
   const em = m.emulated
@@ -258,47 +301,24 @@ export async function setOrderExits(m: BrokerModule, orderId: string, t: Ticket)
     }
     return
   }
-  const dir = t.side === 'BUY' ? 1 : -1
-  const ref = t.price
-  if (ref !== undefined) {
-    if (t.sl !== undefined && (ref - t.sl) * dir <= 0)
-      throw new Error('Stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' the entry price')
-    if (t.tp !== undefined && (t.tp - ref) * dir <= 0)
-      throw new Error('Target must be ' + (dir > 0 ? 'above' : 'below') + ' the entry price')
-  }
+  checkExits(t, t.price)
   if (old) {
     if (old.phase !== 'entry')
       throw new Error('The entry already filled: edit the position instead')
-    Object.assign(old, { sl: t.sl, tp: t.tp, qty: t.qty, entryType: t.type, entryPrice: t.price })
+    Object.assign(old, {
+      sl: t.sl,
+      tp: t.tp,
+      qty: t.qty,
+      entryType: t.type,
+      entryPrice: levelOf(t)
+    })
     save()
     return
   }
   const base = await em.netQty(t)
   if (base === null)
     throw new Error('Cannot read your ' + m.id + ' position, so the exits cannot be tracked')
-  const link: Link = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    broker: m.id,
-    sym: t.sym,
-    side: t.side,
-    qty: t.qty,
-    product: t.product,
-    sl: t.sl,
-    tp: t.tp,
-    entryType: t.type,
-    entryPrice: t.price,
-    base,
-    phase: 'entry',
-    made: Date.now(),
-    order: orderId
-  }
-  links.push(link)
-  save()
-  watch(link)
-  firePriceToast(
-    'Stop loss / target are sent after the entry fills, by this app: keep it open',
-    t.sym
-  )
+  track(m, t, base, orderId)
 }
 
 /** Sends the entry as a plain order and keeps its stop loss / target to send after the fill. */
@@ -306,12 +326,7 @@ export async function placeWithExits(m: BrokerModule, t: Ticket, ltp: number): P
   const em = m.emulated
   if (!em) throw new Error('This broker cannot hold a stop loss or target')
   await resumeExitLinks()
-  const ref = t.type === 'MARKET' ? ltp : (t.price ?? ltp)
-  const dir = t.side === 'BUY' ? 1 : -1
-  if (t.sl !== undefined && (ref - t.sl) * dir <= 0)
-    throw new Error('Stop loss must be ' + (dir > 0 ? 'below' : 'above') + ' the entry price')
-  if (t.tp !== undefined && (t.tp - ref) * dir <= 0)
-    throw new Error('Target must be ' + (dir > 0 ? 'above' : 'below') + ' the entry price')
+  checkExits(t, t.type === 'MARKET' ? ltp : (t.price ?? ltp))
   const base = await em.netQty(t)
   if (base === null)
     throw new Error(
@@ -319,26 +334,5 @@ export async function placeWithExits(m: BrokerModule, t: Ticket, ltp: number): P
     )
   // a rejected entry throws here and leaves no link behind
   await em.send({ ...t, sl: undefined, tp: undefined }, ltp)
-  const link: Link = {
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    broker: m.id,
-    sym: t.sym,
-    side: t.side,
-    qty: t.qty,
-    product: t.product,
-    sl: t.sl,
-    tp: t.tp,
-    entryType: t.type,
-    entryPrice: t.type === 'MARKET' ? undefined : t.price,
-    base,
-    phase: 'entry',
-    made: Date.now()
-  }
-  links.push(link)
-  save()
-  watch(link)
-  firePriceToast(
-    'Stop loss / target are sent after the entry fills, by this app: keep it open',
-    t.sym
-  )
+  track(m, t, base)
 }
