@@ -11,7 +11,7 @@ import {
 import type { NaviaAccount, NaviaPosition } from '@tradingplus/data-adapters'
 import { useQuotes } from '../../accountTypes'
 import { placeLive } from '../../trading'
-import { rejectToast } from '../../tradeToasts'
+import { rejectToast } from '../../../alerts/toastBuilders'
 import { nameOf } from '../../format'
 import { ORDER_TZ } from '../../orders'
 import type { Order } from '../../orders'

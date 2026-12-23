@@ -1,5 +1,5 @@
 import { bus } from './data'
-import { errorToast } from './alerts/toastEvents'
+import { errorToast } from './alerts/toastBuilders'
 import React, { Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'

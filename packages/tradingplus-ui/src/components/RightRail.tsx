@@ -11,7 +11,7 @@ import { revealTheme } from '../theme/themeReveal'
 import { refreshSplitsNow } from '../trading/splits'
 import { symKey } from '../trading/orders'
 import { useOrders } from '../trading/ordersStore'
-import { errorToast, infoToast } from '../alerts/toastEvents'
+import { errorToast, infoToast } from '../alerts/toastBuilders'
 
 // theme and shortcuts buttons: full foreground colour (the other rail buttons are muted until active)
 const FG_BTN = 'icon-btn h-9 w-9 text-fg transition-colors max-md:shrink-0'

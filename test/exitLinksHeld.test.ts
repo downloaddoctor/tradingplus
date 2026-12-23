@@ -5,15 +5,15 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   loadKv: async () => saved,
   saveKv: async () => true
 }))
-vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
-vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({
+vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ fireToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/alerts/toastBuilders', () => ({
   heldToast: vi.fn(),
   rejectToast: vi.fn()
 }))
 
 import { market } from '../packages/tradingplus-data-adapters/src/index'
-import { firePriceToast } from '../packages/tradingplus-ui/src/alerts/toastEvents'
-import { heldToast, rejectToast } from '../packages/tradingplus-ui/src/trading/tradeToasts'
+import { fireToast } from '../packages/tradingplus-ui/src/alerts/toastEvents'
+import { heldToast, rejectToast } from '../packages/tradingplus-ui/src/alerts/toastBuilders'
 import {
   haltExitLinks,
   linkExits,
@@ -66,7 +66,7 @@ beforeEach(() => {
   push = undefined
   saved = []
   sent.length = 0
-  vi.mocked(firePriceToast).mockClear()
+  vi.mocked(fireToast).mockClear()
   vi.mocked(heldToast).mockClear()
   vi.spyOn(market, 'stream').mockImplementation(((): unknown => ({
     open: (cb: (u: { price: number }) => void) => {

@@ -4,7 +4,7 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   loadKv: async (_key: string, fallback: unknown) => fallback,
   saveKv: async () => true
 }))
-vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ fireToast: vi.fn() }))
 
 import { placeWithExits, setOrderExits } from '../packages/tradingplus-ui/src/trading/exitLinks'
 import type { BrokerModule } from '../packages/tradingplus-ui/src/trading/brokers/registry'

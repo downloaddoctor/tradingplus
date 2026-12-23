@@ -7,14 +7,19 @@ import { useStore } from '../state/store'
 import { Icon } from './Icon'
 import { instrumentLabel } from '@tradingplus/data-adapters'
 import { pageUnseen, showNotification } from '../alerts/notify'
-import { PRICE_EVENT, PRICE_FLASH_MS, firePriceToast } from '../alerts/toastEvents'
+import { PRICE_EVENT, PRICE_FLASH_MS, fireToast } from '../alerts/toastEvents'
 import type { OrderKind, PriceToast, ToastExtra } from '../alerts/toastEvents'
 import { fmtClock as clock } from '../trading/format'
-import { priceAlertToast } from '../alerts/priceAlertMeta'
-import { heldToast, rejectToast, tradeToast } from '../trading/tradeToasts'
+import {
+  heldToast,
+  priceAlertToast,
+  rejectToast,
+  scriptAlertToast,
+  tradeToast
+} from '../alerts/toastBuilders'
 
 // the toast API lives in alerts/toastEvents.ts; re-exported for the components that already import it from here
-export { firePriceToast }
+export { fireToast }
 export type { OrderKind }
 import '../toasts.css'
 
@@ -447,8 +452,8 @@ export const AlertToasts = memo(function AlertToasts({
       marks.current.set(sid, mark)
     }
     if (fresh.length === 0) return
-    push(fresh)
-  }, [bars, sources, active, resetKey, push])
+    for (const title of fresh) scriptAlertToast(title, symRef.current)
+  }, [bars, sources, active, resetKey])
 
   if (toasts.length === 0) return null
   const many = toasts.length > 1

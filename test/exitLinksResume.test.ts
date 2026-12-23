@@ -5,8 +5,8 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   loadKv: async () => saved,
   saveKv: async () => true
 }))
-vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
-vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({
+vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ fireToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/alerts/toastBuilders', () => ({
   heldToast: vi.fn(),
   rejectToast: vi.fn()
 }))
@@ -49,7 +49,7 @@ async function load() {
   const links = await import('../packages/tradingplus-ui/src/trading/exitLinks')
   const registry = await import('../packages/tradingplus-ui/src/trading/brokers/registry')
   const toasts = await import('../packages/tradingplus-ui/src/alerts/toastEvents')
-  const held = await import('../packages/tradingplus-ui/src/trading/tradeToasts')
+  const held = await import('../packages/tradingplus-ui/src/alerts/toastBuilders')
   const adapters = await import('../packages/tradingplus-data-adapters/src/index')
   registry.registerBrokerModule(mod)
   vi.spyOn(adapters.market, 'stream').mockImplementation(((): unknown => ({

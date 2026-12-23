@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { BoundedMap } from '@tradingplus/data-adapters'
 import type { Bar } from '@tradingplus/chart-engine'
 import { PRICE_FLASH_MS } from './toastEvents'
-import { alertHit, priceAlertToast } from './priceAlertMeta'
+import { alertHit } from './priceAlertMeta'
+import { priceAlertToast } from './toastBuilders'
 import { useStore } from '../state/store'
 
 // Data older than this (plus two bars) is a stored cache, not a live price

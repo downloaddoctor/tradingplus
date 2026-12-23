@@ -4,10 +4,10 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   loadKv: async (_key: string, fallback: unknown) => fallback,
   saveKv: async () => true
 }))
-vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ fireToast: vi.fn() }))
 
 import { market } from '../packages/tradingplus-data-adapters/src/index'
-import { firePriceToast } from '../packages/tradingplus-ui/src/alerts/toastEvents'
+import { fireToast } from '../packages/tradingplus-ui/src/alerts/toastEvents'
 import {
   haltExitLinks,
   placeWithExits,
@@ -66,7 +66,7 @@ beforeEach(() => {
   push = undefined
   hasStream = true
   sent.length = 0
-  vi.mocked(firePriceToast).mockClear()
+  vi.mocked(fireToast).mockClear()
   vi.spyOn(market, 'stream').mockImplementation(((): unknown =>
     hasStream
       ? {
@@ -144,11 +144,13 @@ describe('price-triggered exit watcher', () => {
   it('tells the user when the symbol has no live price stream', async () => {
     hasStream = false
     await placeWithExits(mod, buy, 100)
-    expect(firePriceToast).toHaveBeenCalledWith(
-      expect.stringContaining('No live price for this symbol'),
-      'fakestream:X',
-      'held',
-      expect.objectContaining({ head: 'Exits not watched' })
+    expect(fireToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'held',
+        symbol: 'fakestream:X',
+        head: 'Exits not watched',
+        note: expect.stringContaining('No live price for this symbol')
+      })
     )
   })
 })

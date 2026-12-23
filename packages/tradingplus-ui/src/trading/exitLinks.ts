@@ -11,7 +11,7 @@
 // - a link caught mid-send after a reload is dropped, because what reached the broker is unknown.
 import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
-import { heldToast, rejectToast } from './tradeToasts'
+import { heldToast, rejectToast } from '../alerts/toastBuilders'
 import { getBrokerModule } from './brokers/registry'
 import type { BrokerModule } from './brokers/registry'
 import type { Ticket } from './trading'
