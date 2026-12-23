@@ -10,6 +10,7 @@ import { pageUnseen, showNotification } from '../alerts/notify'
 import { PRICE_EVENT, PRICE_FLASH_MS, firePriceToast } from '../alerts/toastEvents'
 import type { OrderKind, PriceToast, ToastExtra } from '../alerts/toastEvents'
 import { fmtClock as clock } from '../trading/format'
+import { priceAlertToast } from '../alerts/priceAlertMeta'
 import { heldToast, rejectToast, tradeToast } from '../trading/tradeToasts'
 
 // the toast API lives in alerts/toastEvents.ts; re-exported for the components that already import it from here
@@ -44,7 +45,11 @@ const ORDER_ICON: Record<OrderKind, [string, string]> = {
   executed: ['var(--color-up)', 'm5 12 5 5 9-10'],
   cancelled: ['var(--color-muted)', 'M6 6l12 12M18 6 6 18'],
   rejected: ['var(--color-down)', 'M12 7v6M12 17h.01'],
-  held: ['#d99a1e', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z']
+  held: ['#d99a1e', 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z'],
+  alert: [
+    'var(--color-accent)',
+    'M10.268 21a2 2 0 0 0 3.464 0M4 17h16c-1.4-1.4-2-3-2-9a6 6 0 0 0-12 0c0 6-.6 7.6-2 9z'
+  ]
 }
 
 interface AlertToastsProps {
@@ -102,7 +107,7 @@ export function fireTestToasts(n: number): void {
 export function fireAllTestToasts(): void {
   const sym = 'navia:RVNL-EQ'
   const samples: Array<() => void> = [
-    () => firePriceToast('RVNL-EQ Crossing 182.95', sym),
+    () => priceAlertToast({ symbol: sym, price: 182.95 }),
     () =>
       tradeToast({
         kind: 'placed',
@@ -231,6 +236,15 @@ export function ToastCard({
                 {x.detail}
               </span>
             )}
+            {toast.kind === 'alert' && (
+              <button
+                type="button"
+                className="ms-auto shrink-0 text-[11px] text-accent hover:underline"
+                onClick={onEdit}
+              >
+                Edit
+              </button>
+            )}
           </div>
         ) : (
           <div className="mt-0.5 flex items-center gap-2 text-[12px]">
@@ -353,7 +367,10 @@ export const AlertToasts = memo(function AlertToasts({
       const added = list[list.length - 1]
       if (!added) return
       useStore.getState().triggerPriceAlert(added.id)
-      push([`${symbol} Crossing ${formatPrice(price)}`])
+      push([`${symbol} Crossing ${formatPrice(price)}`], symbol, 'alert', {
+        head: 'Price alert',
+        detail: 'Crossing ' + formatPrice(price)
+      })
       timers.current.push(
         window.setTimeout(() => useStore.getState().removePriceAlert(added.id), PRICE_FLASH_MS)
       )

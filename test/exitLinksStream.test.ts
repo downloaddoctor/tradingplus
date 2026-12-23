@@ -145,8 +145,10 @@ describe('price-triggered exit watcher', () => {
     hasStream = false
     await placeWithExits(mod, buy, 100)
     expect(firePriceToast).toHaveBeenCalledWith(
-      expect.stringContaining('No live price'),
-      'fakestream:X'
+      expect.stringContaining('No live price for this symbol'),
+      'fakestream:X',
+      'held',
+      expect.objectContaining({ head: 'Exits not watched' })
     )
   })
 })

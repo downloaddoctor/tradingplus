@@ -2,8 +2,7 @@ import { useEffect } from 'react'
 import { BoundedMap, applyUpdate, market } from '@tradingplus/data-adapters'
 import type { Bar, LiveUpdate } from '@tradingplus/data-adapters'
 import { aggregateBars } from '@tradingplus/chart-engine'
-import { firePriceToast } from './toastEvents'
-import { alertHit, alertMessage } from './priceAlertMeta'
+import { alertHit, priceAlertToast, scriptAlertToast } from './priceAlertMeta'
 import { DEFAULT_CHART_ID } from '../state/chartId'
 import { useStore } from '../state/store'
 import type { PriceAlert, ScriptIndicator } from '../state/store'
@@ -132,7 +131,7 @@ function onPrice(id: string, bar: Bar): void {
       if (now - (everyFired.get(a.id) ?? 0) < EVERY_MS) continue
       everyFired.set(a.id, now)
     } else removePriceAlert(a.id)
-    firePriceToast(alertMessage(a), id)
+    priceAlertToast(a)
   }
 }
 
@@ -176,7 +175,7 @@ async function runIndicators(feed: Feed): Promise<void> {
       }
       s.mark = lastT - 1
       for (const [k, t] of s.keys) if (t <= s.mark) s.keys.delete(k)
-      for (const title of fresh.reverse()) firePriceToast(title, id)
+      for (const title of fresh.reverse()) scriptAlertToast(title, id)
     }
   } finally {
     running.delete(id)

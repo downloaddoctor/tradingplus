@@ -1,4 +1,3 @@
-import { firePriceToast } from '../alerts/toastEvents'
 import { rejectToast } from './tradeToasts'
 import { useOrders } from './ordersStore'
 import { getBrokerModule } from './brokers/registry'
@@ -75,7 +74,12 @@ const paper: AccountAdapter = {
     if (id) {
       // it may have filled while the panel was open: placing it again would double the trade
       if (!useTrading.getState().paper.orders.some((o) => o.id === id)) {
-        firePriceToast('That order is no longer waiting', t.sym)
+        rejectToast(
+          t.sym,
+          'That order is no longer waiting',
+          undefined,
+          'It may have filled already'
+        )
         return Promise.resolve(true)
       }
       useTrading.getState().update((s) => ({ ...s, orders: s.orders.filter((o) => o.id !== id) }))

@@ -6,11 +6,14 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   saveKv: async () => true
 }))
 vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
-vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({ heldToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({
+  heldToast: vi.fn(),
+  rejectToast: vi.fn()
+}))
 
 import { market } from '../packages/tradingplus-data-adapters/src/index'
 import { firePriceToast } from '../packages/tradingplus-ui/src/alerts/toastEvents'
-import { heldToast } from '../packages/tradingplus-ui/src/trading/tradeToasts'
+import { heldToast, rejectToast } from '../packages/tradingplus-ui/src/trading/tradeToasts'
 import {
   haltExitLinks,
   linkExits,
@@ -128,9 +131,11 @@ describe('held toasts and closes', () => {
     failSend = true
     vi.setSystemTime(Date.now() + 6000)
     await tick(90)
-    expect(firePriceToast).toHaveBeenCalledWith(
-      expect.stringContaining('close was NOT sent'),
-      'heldfake:X'
+    expect(rejectToast).toHaveBeenCalledWith(
+      'heldfake:X',
+      expect.stringContaining('Close the position yourself'),
+      undefined,
+      expect.stringContaining('close NOT sent')
     )
     expect(sent).toHaveLength(1)
     expect(toastHeads()).not.toContain('Stop loss hit')

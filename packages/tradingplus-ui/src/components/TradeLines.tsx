@@ -7,10 +7,9 @@ import { useStore } from '../state/store'
 import { isIndianSym, restingType } from '../trading/tradingApi'
 import { snapPrice, useTrading, usePrice } from '../trading/trading'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
-import { firePriceToast } from '../alerts/toastEvents'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { Side } from '../trading/paperEngine'
-import { tradeToast } from '../trading/tradeToasts'
+import { rejectToast, tradeToast } from '../trading/tradeToasts'
 import { symKey } from '../trading/orders'
 import { useScenePaint } from './SceneCanvas'
 import { useTradeSettings } from '../trading/tradeSettings'
@@ -133,8 +132,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
     )
   }
   const hidden = new Set(acct?.exitIds ?? [])
-  const fail = (what: string) => (e: unknown) =>
-    firePriceToast(what + ' · ' + (e instanceof Error ? e.message : 'failed'), symbol)
+  const fail = (what: string) => (e: unknown) => rejectToast(symbol, e, undefined, what)
   // an account that sends real requests asks first, in the app's own modal; the others act at once
   const act = (title: string, message: string, label: string, run: () => void | Promise<void>) =>
     data.confirmCancel ? setAsk({ title, message, label, run }) : void run()
@@ -239,9 +237,10 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
           ? (v) => {
               const to = snapPrice(symbol, v)
               if (data.noStops && ltp !== null && restingType(side, to, ltp) === 'STOP')
-                return firePriceToast(
+                return rejectToast(
+                  symbol,
                   'Stop orders are not allowed on this account · only market or limit orders',
-                  symbol
+                  side
                 )
               act(
                 'Modify order',

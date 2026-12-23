@@ -12,7 +12,7 @@
 import { market } from '@tradingplus/data-adapters'
 import { loadKv, saveKv } from '../data/storage'
 import { firePriceToast } from '../alerts/toastEvents'
-import { heldToast } from './tradeToasts'
+import { heldToast, rejectToast } from './tradeToasts'
 import { getBrokerModule } from './brokers/registry'
 import type { BrokerModule } from './brokers/registry'
 import type { Ticket } from './trading'
@@ -126,7 +126,11 @@ function watch(l: Link): void {
   if (feeds.has(l.id)) return
   const s = market.stream(l.sym, 60)
   if (!s) {
-    firePriceToast('No live price for this symbol: stop loss / target cannot be watched', l.sym)
+    heldToast(
+      l.sym,
+      'Exits not watched',
+      'No live price for this symbol: stop loss / target cannot be watched'
+    )
     return
   }
   feeds.set(
@@ -162,7 +166,7 @@ function arm(l: Link): void {
 // true = keep watching
 async function step(l: Link): Promise<boolean> {
   if (Date.now() - l.made > LIFE_MS) {
-    firePriceToast('Stop loss / target watch ended (session over)', l.sym)
+    heldToast(l.sym, 'Exits ended', 'Stop loss / target watch ended (session over)')
     return false
   }
   const m = getBrokerModule(l.broker)?.emulated
@@ -196,12 +200,11 @@ async function step(l: Link): Promise<boolean> {
         side: opp
       })
     } catch (e) {
-      firePriceToast(
-        name +
-          ' reached but the close was NOT sent: ' +
-          (e as Error).message +
-          '. Close the position yourself.',
-        l.sym
+      rejectToast(
+        l.sym,
+        (e as Error).message + '. Close the position yourself.',
+        undefined,
+        name + ' reached, close NOT sent'
       )
     }
     return false
@@ -327,7 +330,7 @@ function track(m: BrokerModule, t: Ticket, base: number, order?: string): void {
   links.push(link)
   save()
   watch(link)
-  firePriceToast(KEEP_OPEN, t.sym)
+  heldToast(t.sym, 'Exits pending', KEEP_OPEN)
 }
 
 /** Creates, updates or removes the exits that follow a waiting entry order that already exists at the broker (edit from the order panel). */

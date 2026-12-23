@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { BoundedMap } from '@tradingplus/data-adapters'
 import type { Bar } from '@tradingplus/chart-engine'
-import { firePriceToast, PRICE_FLASH_MS } from './toastEvents'
-import { alertHit, alertMessage } from './priceAlertMeta'
+import { PRICE_FLASH_MS } from './toastEvents'
+import { alertHit, priceAlertToast } from './priceAlertMeta'
 import { useStore } from '../state/store'
 
 // Data older than this (plus two bars) is a stored cache, not a live price
@@ -63,7 +63,7 @@ export function usePriceAlerts(bars: Bar[], symbol: string): void {
         if (now - (lastFired.get(a.id) ?? 0) < EVERY_MS) continue
         lastFired.set(a.id, now)
       }
-      firePriceToast(alertMessage(a))
+      priceAlertToast(a)
       // the price label flashes (PriceAlertLines), then the alert is removed (once) or re-armed (every time)
       triggerPriceAlert(a.id)
       window.setTimeout(

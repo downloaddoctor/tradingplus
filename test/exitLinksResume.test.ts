@@ -6,7 +6,10 @@ vi.mock('../packages/tradingplus-ui/src/data/storage', () => ({
   saveKv: async () => true
 }))
 vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceToast: vi.fn() }))
-vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({ heldToast: vi.fn() }))
+vi.mock('../packages/tradingplus-ui/src/trading/tradeToasts', () => ({
+  heldToast: vi.fn(),
+  rejectToast: vi.fn()
+}))
 
 import type { BrokerModule } from '../packages/tradingplus-ui/src/trading/brokers/registry'
 import type { Ticket } from '../packages/tradingplus-ui/src/trading/trading'
