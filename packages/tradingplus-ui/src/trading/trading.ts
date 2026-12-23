@@ -236,20 +236,6 @@ const newId = (): string =>
 // The demo account has its own margin and charges per kind of instrument, set by the user (tradeSettings.profiles), like each real broker has its own.
 // warmKinds learns the instrument type of a symbol (async); the demo account then reads it synchronously.
 const kinds = new Map<string, string | undefined>()
-// real size of one counted unit per symbol, learned with the kind
-const unitSizes = new Map<string, number>()
-
-/** Real size of one counted unit: 0.01 for crypto (one mini unit), else 1. The panel counts whole units; the broker is given units x this. */
-export function unitFor(type: string | undefined): number {
-  return (type ?? '').toUpperCase().includes('CRYPTO') ? 0.01 : 1
-}
-
-/** The ticket the broker takes: whole units turned into its own quantity. */
-export function forBroker(t: Ticket): Ticket {
-  const unit = unitSizes.get(t.sym) ?? 1
-  return unit === 1 ? t : { ...t, qty: Math.round(t.qty * unit * 1e8) / 1e8 }
-}
-
 /** Which demo margin profile applies: the kind of the instrument, and for stocks the product. */
 export function kindOf(sym: string, product: string): MarginKind {
   const t = (kinds.get(sym) ?? '').toUpperCase()
@@ -273,7 +259,6 @@ export async function warmKinds(syms: string[]): Promise<void> {
     [...new Set(syms)].map(async (sym) => {
       const i = await market.info(sym).catch(() => null)
       kinds.set(sym, i?.type)
-      unitSizes.set(sym, unitFor(i?.type))
     })
   )
 }
@@ -517,8 +502,12 @@ export function useOrderRules(sym: string): OrderRules {
   const i = got?.sym === sym ? got.info : null
   return {
     tick: liveTick(sym),
-    lot: Math.max(1, Math.round(i?.lotSize ?? 1)),
-    unit: unitFor(i?.type),
+    lot:
+      i?.lotSize && i.lotSize > 0
+        ? i.lotSize
+        : /CRYPTO|CURRENCY|FOREX/i.test(i?.type ?? '')
+          ? 0.01
+          : 1,
     maxQty: i?.freezeQty,
     minPrice: i?.minPrice,
     maxPrice: i?.maxPrice

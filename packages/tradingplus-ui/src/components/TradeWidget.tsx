@@ -56,7 +56,9 @@ function restingPrice(
 
 function check(t: Ticket, ltp: number | null, live: boolean, rules: OrderRules): string | null {
   if (ltp === null) return 'Waiting for a price'
-  if (!(t.qty > 0) || !Number.isInteger(t.qty)) return 'Quantity must be a whole number'
+  if (!(t.qty > 0)) return 'Enter a quantity'
+  if (rules.lot >= 1 && !Number.isInteger(t.qty)) return 'Quantity must be a whole number'
+  if (t.qty < rules.lot - 1e-9) return 'Minimum quantity is ' + rules.lot
   if (t.type !== 'MARKET' && !(t.price! > 0)) return 'Enter a price'
   // exchange limits apply to Indian instruments; other demo symbols may trade fractions
   const broken = isIndianSym(t.sym)

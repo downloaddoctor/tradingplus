@@ -13,7 +13,6 @@ import {
   placeLive,
   placePaper,
   tradeKey,
-  forBroker,
   useTrading,
   warmFor,
   warmKinds
@@ -66,10 +65,10 @@ const paper: AccountAdapter = {
   caps: { trade: true, editOrders: true, real: false },
   blocked: () => (useTrading.getState().loaded ? null : 'Loading paper account'),
   exits: () => true,
-  reject: (t, ltp) => paperReject(forBroker(t), ltp),
+  reject: (t, ltp) => paperReject(t, ltp),
   margin: async (t, ltp) => {
     await warmFor(t)
-    return paperMargin(forBroker(t), ltp)
+    return paperMargin(t, ltp)
   },
   place: (t, ltp) => {
     const id = t.orderId
@@ -81,7 +80,7 @@ const paper: AccountAdapter = {
       }
       useTrading.getState().update((s) => ({ ...s, orders: s.orders.filter((o) => o.id !== id) }))
     }
-    return warmFor(t).then(() => placePaper(forBroker(t), ltp))
+    return warmFor(t).then(() => placePaper(t, ltp))
   },
   marksOf: (p) => p.marks ?? NONE,
   label: () => 'Demo',
@@ -102,12 +101,12 @@ const live: AccountAdapter = {
   reject: () => null,
   margin: async (t, ltp) => {
     await warmKinds([t.sym])
-    return brokerMargin(forBroker(t), ltp)
+    return brokerMargin(t, ltp)
   },
   place: async (t, ltp) => {
     await warmKinds([t.sym])
     try {
-      await placeLive(forBroker(t), ltp)
+      await placeLive(t, ltp)
     } catch (e) {
       // the broker refused the order: say so in a toast too, not only in the ticket's small message line
       rejectToast(t.sym, e, t.side, t.qty + ' ' + t.type.toLowerCase())

@@ -108,23 +108,23 @@ export function OrderPanel(p: Props) {
   const whole = true
   // smallest order size and step: one lot, always a whole number of units
   const minQty = rules.lot
-  const unit = rules.unit ?? 1
   const ref = ticket.type === 'MARKET' ? ltp : (ticket.price ?? null)
   const qty = ticket.qty
-  const value = ref !== null && Number.isFinite(qty) ? qty * unit * ref : null
+  const value = ref !== null && Number.isFinite(qty) ? qty * ref : null
   const typeIdx = TYPES.indexOf(ticket.type)
 
   // the account tells margin, leverage and charges of this exact order (per symbol, from the broker): asked again shortly after every change
   const [brokerMargin, setBrokerMargin] = useState<BrokerMargin | null>(null)
   // leverage of this symbol from the last answer, kept while the next one is on its way
   const [levBySym, setLevBySym] = useState<Record<string, number>>({})
+  const [drag, setDrag] = useState<number | null>(null)
   const lev = levBySym[ticket.sym] ?? 1
   // the margin left from the last real answer, so the share modes can still turn typed text into a size
   const [lastAvailable, setLastAvailable] = useState(0)
   const available = brokerMargin?.available ?? lastAvailable
   const margin = value !== null ? value / lev : null
   const share = margin !== null && available > 0 ? (margin * 100) / available : 0
-  const pct = Math.min(100, Math.round(share))
+  const pct = drag ?? Math.min(100, Math.round(share))
   // every account is asked only for a real size: a zero size shows zero margin and charges, and no call is made
   const askMargin = (!live || adapter.label() !== '') && ref !== null && qty > 0
   useEffect(() => {
@@ -174,7 +174,7 @@ export function OrderPanel(p: Props) {
   }
   const fromMargin = (m: number) => {
     if (!ref || !(m >= 0)) return
-    const q = (m * lev) / (ref * unit)
+    const q = (m * lev) / ref
     // rounded down so 100% never exceeds the available margin
     setQ(q)
   }
@@ -198,11 +198,11 @@ export function OrderPanel(p: Props) {
   // what the exits are worth at this size, and their ratio
   const reward =
     ticket.tp !== undefined && ref !== null && Number.isFinite(qty)
-      ? Math.abs(ticket.tp - ref) * qty * unit
+      ? Math.abs(ticket.tp - ref) * qty
       : null
   const risk =
     ticket.sl !== undefined && ref !== null && Number.isFinite(qty)
-      ? Math.abs(ref - ticket.sl) * qty * unit
+      ? Math.abs(ref - ticket.sl) * qty
       : null
   const ratio = reward !== null && risk !== null && risk > 0 ? reward / risk : null
 
@@ -422,11 +422,10 @@ export function OrderPanel(p: Props) {
           sl={ticket.sl}
           lev={lev}
           available={available}
-          live={live}
+          live={live && !(available > 0)}
           whole={whole}
           step={minQty}
           min={minQty}
-          unit={unit}
           onCommit={() => {
             setQ(qty)
           }}
@@ -440,7 +439,7 @@ export function OrderPanel(p: Props) {
           locked={edit === 'position'}
         />
 
-        {!live && edit !== 'position' && (
+        {(!live || available > 0) && edit !== 'position' && (
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className={LABEL}>Margin used</span>
@@ -486,7 +485,14 @@ export function OrderPanel(p: Props) {
                 step={1}
                 value={pct}
                 aria-label="Share of available margin"
-                onChange={(e) => fromMargin((available * Number(e.target.value)) / 100)}
+                onPointerUp={() => setDrag(null)}
+                onPointerCancel={() => setDrag(null)}
+                onKeyUp={() => setDrag(null)}
+                onBlur={() => setDrag(null)}
+                onChange={(e) => {
+                  setDrag(Number(e.target.value))
+                  fromMargin((available * Number(e.target.value)) / 100)
+                }}
                 className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
               />
             </div>
