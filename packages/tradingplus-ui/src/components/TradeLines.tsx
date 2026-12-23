@@ -350,7 +350,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
   const priceAt = (e: PointerEvent) => {
     const rect = rootRef.current!.getBoundingClientRect()
     const y = Math.min(rect.height, Math.max(0, e.clientY - rect.top))
-    return Math.round((viewport.top - (y / rect.height) * span) * 100) / 100
+    return viewport.top - (y / rect.height) * span
   }
 
   // on an unfilled order or draft, a TP / SL released on the entry chip is unset; a filled position keeps it (breakeven)
@@ -377,7 +377,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       if (drag?.id !== id) return
       setDrag(null)
       moved.current = Date.now()
-      commit(priceAt(e))
+      commit(snapPrice(symbol, priceAt(e)))
     },
     onPointerCancel: () => setDrag(null)
   })

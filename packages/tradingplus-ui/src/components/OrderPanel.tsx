@@ -241,6 +241,10 @@ export function OrderPanel(p: Props) {
         disabled={!on}
         value={Number.isFinite(ticket[k]) ? String(ticket[k]) : ''}
         onChange={(e) => p.patch({ [k]: num(e.target.value) })}
+        onBlur={() => {
+          const v = ticket[k]
+          if (v !== undefined && Number.isFinite(v)) p.patch({ [k]: snapPrice(p.sym, v) })
+        }}
         onKeyDown={stepKeys(
           String(ticket[k] ?? ''),
           rules.tick,
@@ -344,7 +348,7 @@ export function OrderPanel(p: Props) {
                     price:
                       t === 'MARKET'
                         ? ticket.price
-                        : (ticket.price ?? (ltp ? round2(ltp) : undefined))
+                        : (ticket.price ?? (ltp ? snapPrice(p.sym, ltp) : undefined))
                   })
                 }
                 className="py-1.5 text-center text-sm font-semibold transition-colors"
@@ -377,6 +381,10 @@ export function OrderPanel(p: Props) {
                 inputMode="decimal"
                 value={Number.isFinite(ticket.price) ? String(ticket.price) : ''}
                 onChange={(e) => p.patch({ price: num(e.target.value) })}
+                onBlur={() => {
+                  const v = ticket.price
+                  if (v !== undefined && Number.isFinite(v)) p.patch({ price: snapPrice(p.sym, v) })
+                }}
                 onKeyDown={stepKeys(
                   String(ticket.price ?? ''),
                   rules.tick,
@@ -388,7 +396,7 @@ export function OrderPanel(p: Props) {
                 type="button"
                 title="Use the market price"
                 disabled={ltp === null}
-                onClick={() => ltp !== null && p.patch({ price: round2(ltp) })}
+                onClick={() => ltp !== null && p.patch({ price: snapPrice(p.sym, ltp) })}
                 className="shrink-0 rounded-md bg-raised px-2 py-0.5 text-[11px] font-semibold text-fg2 hover:bg-border hover:text-strong disabled:opacity-40"
               >
                 Last
@@ -538,12 +546,6 @@ export function OrderPanel(p: Props) {
             </>
           )}
           {estimate !== null && <Row label="Charges (estimate)" value={fmt(estimate)} />}
-          {indian && (
-            <Row
-              label="Tick / lot / max qty"
-              value={rules.tick + ' / ' + rules.lot + ' / ' + (rules.maxQty ?? '-')}
-            />
-          )}
         </div>
 
         <div hidden={noExits}>
