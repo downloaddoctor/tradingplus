@@ -11,6 +11,7 @@ interface Row {
   prc?: number
   ordno?: string
   cl_ord_id?: string
+  remarks?: string
 }
 
 /** Moves a waiting Navia order to a new price (limit price, or trigger of a stop order). The client order id changes; the order book is reloaded. */
@@ -33,6 +34,7 @@ export async function modifyNavia(row: Row, v: number, newQty?: number): Promise
     prd: row.prd,
     prctyp: row.prctyp as string,
     segment: 'EQ',
+    remarks: row.remarks ?? '',
     ordno: row.ordno,
     cl_ord_id: row.cl_ord_id ?? ''
   })

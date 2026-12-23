@@ -68,6 +68,8 @@ const nameOf = (tsym: string, t: Ticket): string =>
 async function sendNavia(t: Ticket, square: boolean): Promise<string> {
   const target = naviaTarget(t.sym)
   const a = naviaAccount()
+  // a unique remark names this order: the price and quantity in its name change on a modify, the remark does not
+  const tag = 'tp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
   if (!target || !a) throw new Error('Open an NSE stock and log in to Navia to trade live')
   if (t.sl !== undefined || t.tp !== undefined)
     throw new Error('Navia orders here have no stop loss or target: send a plain order')
@@ -83,10 +85,11 @@ async function sendNavia(t: Ticket, square: boolean): Promise<string> {
     prd: productOf(t),
     prctyp: t.type === 'MARKET' ? 'MARKET' : t.type === 'LIMIT' ? 'LIMIT' : 'SL_M',
     segment: 'EQ',
-    ext_remarks: 'External remarks'
+    ext_remarks: 'External remarks',
+    remarks: tag
   })
   if (r.Status?.toUpperCase() !== 'OK') throw new Error(r.Message ?? 'Order not confirmed by Navia')
-  return nameOf(target.tsym, t)
+  return nameOf(target.tsym, t) + '|' + tag
 }
 
 export async function placeNavia(t: Ticket, ltp: number): Promise<void> {
@@ -106,6 +109,7 @@ export async function placeNavia(t: Ticket, ltp: number): Promise<void> {
 }
 
 interface StatusRow {
+  remarks?: string
   tsym?: string
   trantype?: string
   qty?: number
@@ -121,6 +125,11 @@ const WORKING = '1111'
 
 /** Stop loss and target as opposite orders: the position book tells when the entry filled and when an exit did. */
 export const naviaEmulated: EmulatedExits = {
+  moved: (id, price) => {
+    const p = id.split('|')
+    p[3] = String(price)
+    return p.join('|')
+  },
   netQty: async (t) => {
     const target = naviaTarget(t.sym)
     if (!target) return null
@@ -138,7 +147,7 @@ export const naviaEmulated: EmulatedExits = {
     return sendNavia(t, target ? await closesPosition(t, target.tsym) : false)
   },
   cancel: async (id) => {
-    const [tsym, side, type, price, qty] = id.split('|')
+    const [tsym, side, type, price, qty, tag] = id.split('|')
     const a = naviaAccount()
     if (!a) throw new Error('Navia not logged in')
     const r = await naviaCall<{
@@ -148,14 +157,19 @@ export const naviaEmulated: EmulatedExits = {
     }>('GetLastOrderStatus', { ...a, prd: '', status: 'ORDER' })
     if (r.Status && r.Status.toUpperCase() !== 'OK') throw new Error(r.Message ?? 'Navia error')
     const want = Number(price)
-    const o = (r.ResponceDataObject?.AllOrders ?? []).find(
-      (x) =>
-        x.status === WORKING &&
-        x.tsym === tsym &&
-        x.trantype?.toUpperCase() === (side === 'BUY' ? 'BUY' : 'SELL') &&
-        x.qty === Number(qty) &&
-        (type === 'MARKET' || (type === 'STOP' ? x.trgprc : x.prc) === want)
-    )
+    const all = r.ResponceDataObject?.AllOrders ?? []
+    // the remark finds the order even after a modify moved its price; the name is the fallback when the book does not return it
+    const tagged = tag ? all.find((x) => x.status === WORKING && x.remarks === tag) : undefined
+    const o =
+      tagged ??
+      all.find(
+        (x) =>
+          x.status === WORKING &&
+          x.tsym === tsym &&
+          x.trantype?.toUpperCase() === (side === 'BUY' ? 'BUY' : 'SELL') &&
+          x.qty === Number(qty) &&
+          (type === 'MARKET' || (type === 'STOP' ? x.trgprc : x.prc) === want)
+      )
     // no working order of that name: it filled or was cancelled already, nothing to cancel
     if (!o?.ordno) return
     await naviaCancelOrder({ ...a, ordno: o.ordno, cl_ord_id: o.cl_ord_id ?? '' })

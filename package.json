@@ -31,6 +31,7 @@
     "lint": "eslint .",
     "test:unit": "vitest run",
     "coverage": "vitest run --coverage",
+    "test:ui": "pnpm format && pnpm check:ui && pnpm lint && pnpm test:unit && pnpm test:arch",
     "test": "pnpm check:ui && pnpm check:pkgs && pnpm test:arch && pnpm test:unit && pnpm lint && pnpm format:check",
     "lang:build": "pnpm --filter @tradingplus/ui exec tsc ../plusscript-lang/src/index.ts --ignoreConfig --outDir ../../.smoke --module commonjs --target ES2022 --moduleResolution bundler --skipLibCheck --esModuleInterop"
   },

@@ -52,7 +52,7 @@ pnpm lint — eslint over all packages (eslint.config.mjs, typescript-eslint rec
 pnpm test:unit — vitest run on test/**/*.test.ts (vitest.config.mts, testTimeout 10000); pnpm coverage adds v8 coverage over packages/*/src
 
 ## TESTING
-pnpm test runs check:ui, check:pkgs, test:arch, test:unit, lint, format:check in that order
+pnpm test runs check:ui, check:pkgs, test:arch, test:unit, lint, format:check in that order; pnpm test:ui is the quick ui loop: format (write), check:ui, lint, test:unit, test:arch, stops at the first failure
 test/ — vitest unit tests (geometry.test.ts, barColumns.test.ts, paperEngine.test.ts, examples.test.ts, sync.test.ts, mcp.test.ts, adapters.test.ts, datastore.test.ts, metrics.test.ts, strategyStats.test.ts, orderRules.test.ts, format.test.ts, viewport.test.ts); test/lang/ is the PlusScript conformance suite, one file per stage (lexer, parser, checker, vm, ta, ta2, strategy, strategy2, builtins, types) asserting tokens, AST, diagnostics or run results directly; test/lang/smoke.test.ts holds the former smoke checks
 pnpm check:ui — tsc --noEmit on the ui package; pnpm check:pkgs — tsc -p on the tsconfig.json of the other four packages
 pnpm format and pnpm format:check — prettier on git-changed files only (scripts/prettier-changed.cjs); pnpm format:all formats everything; CI checks everything (single quotes, LF, see prettier.config.mjs and .editorconfig)

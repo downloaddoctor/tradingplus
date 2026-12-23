@@ -28,6 +28,8 @@ export interface EmulatedExits {
   send(t: Ticket, ltp: number): Promise<string>
   // cancels a waiting order by the id send returned
   cancel(id: string): Promise<void>
+  // the id of a waiting order after its price was modified at the broker (ids that carry the price change; absent = id stays)
+  moved?(id: string, price: number): string
 }
 
 export interface BrokerModule {

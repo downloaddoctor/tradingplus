@@ -1,7 +1,7 @@
 // Stop loss / target of a live broker account, read and written through the same AccountData shape as the demo account.
-// A position's exits are the waiting opposite orders beyond / below its price; setting one cancels the old order and sends a new one.
+// A position's exits are the waiting opposite orders beyond / below its price; a changed level modifies the old order in place (cancel and re-send only when none exists or the broker cannot modify).
 // A waiting order's exits follow it once it fills (exitLinks.ts).
-import { placeLive, setLiveOrderExits } from './trading'
+import { exitModified, placeLive, setLiveOrderExits } from './trading'
 import type { AccountData, OpenItem, PendingItem } from './accountTypes'
 
 function exitsOf(p: OpenItem, pending: PendingItem[]): OpenItem {
@@ -21,6 +21,12 @@ function exitsOf(p: OpenItem, pending: PendingItem[]): OpenItem {
     if (!p.product) throw new Error('Product of this position is unknown')
     if (v !== undefined && (v > ref === (side === 'BUY')) !== (k === 'tp'))
       throw new Error('Level is on the wrong side of the price')
+    // a changed level is modified in place: the position is never unprotected in between
+    if (old && v !== undefined && old.modify) {
+      await old.modify({ price: v, qty: Math.abs(p.net) })
+      exitModified(p.sym, k, v)
+      return
+    }
     if (old) await old.cancel()
     if (v !== undefined)
       await placeLive(

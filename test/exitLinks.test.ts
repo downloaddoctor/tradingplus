@@ -8,6 +8,7 @@ vi.mock('../packages/tradingplus-ui/src/alerts/toastEvents', () => ({ firePriceT
 
 import {
   haltExitLinks,
+  moveExit,
   placeWithExits,
   setOrderExits,
   tickExitLinks
@@ -109,6 +110,21 @@ describe('emulated exits', () => {
     await expect(
       setOrderExits(mod, 'w3', { ...buy, type: 'LIMIT', price: 100, sl: 105 })
     ).rejects.toThrow('below')
+  })
+  it('a modified exit keeps its link: the OCO cancel uses the new id', async () => {
+    await placeWithExits(mod, buy, 100)
+    net = 10
+    await tickExitLinks()
+    moveExit(
+      { ...mod, emulated: { ...emulated, moved: (id, p) => id + '@' + p } } as BrokerModule,
+      'fake:X',
+      'sl',
+      95
+    )
+    net = 0
+    await tickExitLinks()
+    await tickExitLinks()
+    expect(cancelled.sort()).toEqual(['o2@95', 'o3'])
   })
   it('a short entry mirrors the levels', async () => {
     await placeWithExits(mod, { ...buy, side: 'SELL', sl: 110, tp: 90 }, 100)

@@ -226,6 +226,20 @@ export async function tickExitLinks(): Promise<void> {
   await settle([...links])
 }
 
+/** A stop loss / target order of an armed link was modified at the broker: the link follows its new price and id, so the OCO cancel still finds it. */
+export function moveExit(m: BrokerModule, sym: string, k: 'sl' | 'tp', price: number): void {
+  let hit = false
+  for (const l of links) {
+    if (l.broker !== m.id || l.sym !== sym || l.phase !== 'armed') continue
+    const key = k === 'sl' ? 'slId' : 'tpId'
+    const id = l[key]
+    if (id !== undefined && m.emulated?.moved) l[key] = m.emulated.moved(id, price)
+    l[k] = price
+    hit = true
+  }
+  if (hit) save()
+}
+
 /** Creates, updates or removes the exits that follow a waiting entry order that already exists at the broker (edit from the order panel). */
 export async function setOrderExits(m: BrokerModule, orderId: string, t: Ticket): Promise<void> {
   const em = m.emulated

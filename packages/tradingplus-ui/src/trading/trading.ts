@@ -477,7 +477,13 @@ export function snapTicket(t: Ticket): Ticket {
   return { ...t, price: s(t.price), sl: s(t.sl), tp: s(t.tp) }
 }
 
-import { placeWithExits, setOrderExits } from './exitLinks'
+import { moveExit, placeWithExits, setOrderExits } from './exitLinks'
+
+/** Tells the exit watcher that a stop loss / target order of this symbol was modified in place. */
+export function exitModified(sym: string, k: 'sl' | 'tp', price: number): void {
+  const tr = getBrokerModule(brokerOfSym(sym))
+  if (tr) moveExit(tr, sym, k, price)
+}
 
 /** Sets, changes or removes the stop loss / target that follow a waiting live order (sent after its fill by exitLinks.ts). */
 export async function setLiveOrderExits(orderId: string, t: Ticket): Promise<void> {
