@@ -92,7 +92,13 @@ async function sendNavia(t: Ticket, square: boolean): Promise<string> {
     ext_remarks: 'External remarks',
     remarks: tag
   })
-  if (r.Status?.toUpperCase() !== 'OK') throw new Error(r.Message ?? 'Order not confirmed by Navia')
+  // a refusal can come with Status 'Ok': the order's own status then says 'Not_Ok' (HAR: 'Cannot place MIS orders at this time', StatusCode 4)
+  const d = r.ResponceDataObject as { status?: string; Message?: string } | null | undefined
+  const refused = !!d?.status && d.status.toUpperCase() !== 'OK'
+  if (r.Status?.toUpperCase() !== 'OK' || refused)
+    throw new Error(
+      (refused ? d?.Message : undefined) ?? r.Message ?? 'Order not confirmed by Navia'
+    )
   return nameOf(target.tsym, t) + '|' + tag
 }
 

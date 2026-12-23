@@ -105,7 +105,13 @@ const live: AccountAdapter = {
   },
   place: async (t, ltp) => {
     await warmKinds([t.sym])
-    await placeLive(forBroker(t), ltp)
+    try {
+      await placeLive(forBroker(t), ltp)
+    } catch (e) {
+      // the broker refused the order: say so in a toast too, not only in the ticket's small message line
+      firePriceToast('Order rejected · ' + (e instanceof Error ? e.message : 'Order failed'), t.sym)
+      throw e
+    }
     return true
   },
   marksOf: () => NONE,

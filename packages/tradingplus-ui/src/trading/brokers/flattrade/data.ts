@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import {
   flattradeAccount,
   flattradeCall,
@@ -72,6 +71,7 @@ const SOURCE: BrokerSource = {
   },
   watchKey: 'flattrade:OrderBook',
   watch: (d) => rowsOf<Row>(d, 'orders').some((o) => WORKING.test(o.status ?? '')),
+  pushed: onFlattradeOrder,
   funds: () => flattradeFunds(),
   closedCount: (d) => ({
     ...(d.trades ? { trades: tradesOf(toOrders(d.trades as Row[])).length } : {})
@@ -81,8 +81,6 @@ const SOURCE: BrokerSource = {
 export function useFlattradeData(): AccountData {
   const uid = flattradeAccount()?.uid ?? null
   const b = useBrokerSource(SOURCE, uid)
-  // pushed order updates: the shown tab reloads at once
-  useEffect(() => onFlattradeOrder(ordersChanged), [uid])
   const positions = rowsOf<Row>(b.data, 'positions')
   const orderRows = rowsOf<Row>(b.data, 'orders')
   const orders = toOrders(rowsOf<Row>(b.data, 'trades'))

@@ -90,6 +90,7 @@ export {
   onFlattradeOrder
 } from './brokers/flattrade'
 export type { FlattradeAccount, FlattradeOrder, FlattradeRoute } from './brokers/flattrade'
+export { onNaviaOrder } from './brokers/navia/orderFeed'
 export {
   upstoxCall,
   upstoxFunds,

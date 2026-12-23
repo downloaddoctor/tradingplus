@@ -32,6 +32,8 @@ src/providers/yahoo.ts — chart and search endpoints, synthetic-tail cleanup, s
 src/brokers/registry.ts — BrokerAdapter contract, registerBroker, listBrokers, getBroker
 src/brokers/navia/index.ts — Navia API activities, OTP and TOTP login, positions, funds, search, DataProvider, broker registration
 src/brokers/navia/market.ts — candles on napi.nscript.com, shared socket.io quote hub, naviaSnapshot, istOpen
+src/brokers/navia/orderFeed.ts — onNaviaOrder: order-update socket (wss port 9004, AuthToken in the query, 'My Ping' every 15 s); each OrderInfo frame notifies
+src/providers/orderPush.ts — orderPush(id, start): the one `pushed` subscribe function of a broker (subscriber set, credential check, first subscriber starts the feed, last one stops it); used by navia and flattrade
 src/brokers/flattrade/index.ts — Pi API routes, request-code login, candles, search, shared socket for prices and order updates, DataProvider, broker registration
 src/brokers/upstox/index.ts — ROUTES table, token connect, orders, candles, search, protobuf market feed, DataProvider, broker registration
 

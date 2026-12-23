@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { visibleInterval } from '../data'
 import { getBroker, getCredential } from '@tradingplus/data-adapters'
-import { forget, onForget, shared } from './shared'
+import { forget, onForget, ordersChanged, shared } from './shared'
 
 export interface Login {
   id: string
@@ -62,6 +62,8 @@ export interface BrokerSource {
   watch?: (data: Record<string, unknown[]>) => boolean
   // cache prefix dropped on each watch round (default: every set of the broker); a broker names the one cheap set that shows the status change, and the rest is read once when watching ends
   watchKey?: string
+  // order updates pushed by the broker (its socket): subscribes fn, returns the unsubscribe; each push reloads the shown tab at once
+  pushed?: (fn: () => void) => () => void
   // counts of closed positions / trades in the sets loaded this round, by name: the cash is read again when one changes
   closedCount?: (fresh: Record<string, unknown[]>) => Record<string, number>
 }
@@ -158,6 +160,9 @@ export function useBrokerSource(src: BrokerSource, account: string | null): Brok
 
   // an order was placed or cancelled anywhere in the app: the shown tab asks its APIs again
   useEffect(() => onForget(() => setRound((n) => n + 1)), [])
+
+  // the broker pushes its order updates: the shown tab reloads on each one
+  useEffect(() => (account ? src.pushed?.(ordersChanged) : undefined), [src, account])
 
   useEffect(() => {
     let off = false

@@ -11,6 +11,7 @@ import type { ApiEndpoint } from '../../api'
 import { registerBroker } from '../registry'
 import { finalize, toBar } from '../../normalize'
 import { openSocket } from '../../providers/live'
+import { orderPush } from '../../providers/orderPush'
 import type { Bar } from '../../types'
 import type {
   DataProvider,
@@ -462,18 +463,15 @@ function retain(): () => void {
 }
 
 /** Calls fn whenever an order of the account changes; returns the unsubscribe function. */
-export function onFlattradeOrder(fn: () => void): () => void {
-  if (!hasCredential('flattrade')) return () => undefined
-  // own wrapper: two subscribers passing the same function stay two entries
-  const own = () => fn()
-  orderFns.add(own)
+export const onFlattradeOrder = orderPush('flattrade', (notify) => {
+  orderFns.add(notify)
   const release = retain()
   emit({ t: 'o', actid: flattradeAccount()?.actid })
   return () => {
-    orderFns.delete(own)
+    orderFns.delete(notify)
     release()
   }
-}
+})
 
 function openLive(
   symbol: string,

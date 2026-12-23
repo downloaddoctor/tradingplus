@@ -5,7 +5,8 @@ import {
   naviaCall,
   naviaCancelOrder,
   naviaFunds,
-  naviaPositions
+  naviaPositions,
+  onNaviaOrder
 } from '@tradingplus/data-adapters'
 import type { NaviaAccount, NaviaPosition } from '@tradingplus/data-adapters'
 import { useQuotes } from '../../accountTypes'
@@ -265,6 +266,7 @@ const SOURCE: BrokerSource = {
   },
   // while an order waits only the one-row-per-order status is polled
   watchKey: 'navia:GetLastOrderStatus',
+  pushed: onNaviaOrder,
   watch: (d) => {
     if (rowsOf<RawOrder>(d, 'status').some((o) => isWorking(o.status))) return true
     const rows = rowsOf<RawOrder>(d, 'orders')

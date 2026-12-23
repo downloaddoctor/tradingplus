@@ -39,5 +39,9 @@ export async function modifyNavia(row: Row, v: number, newQty?: number): Promise
     cl_ord_id: row.cl_ord_id ?? ''
   })
   ordersChanged()
-  if (r.Status && r.Status.toUpperCase() !== 'OK') throw new Error(r.Message ?? 'Modify failed')
+  // a refusal can come with Status 'Ok': the order's own status then says 'Not_Ok'
+  const d = r.ResponceDataObject as { status?: string; Message?: string } | null | undefined
+  const refused = !!d?.status && d.status.toUpperCase() !== 'OK'
+  if ((r.Status && r.Status.toUpperCase() !== 'OK') || refused)
+    throw new Error((refused ? d?.Message : undefined) ?? r.Message ?? 'Modify failed')
 }
