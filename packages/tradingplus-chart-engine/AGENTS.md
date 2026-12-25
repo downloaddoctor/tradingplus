@@ -41,7 +41,7 @@ time zoom never goes below a span of 600 seconds
 non-finite viewport falls back to defaultViewport
 
 ## GOTCHAS
-module-level state in scale.ts (timezone offset, price precision, gap shifts), viewport.ts (padding) and axisTicks.ts (caches) is shared by every chart instance
+module-level state in scale.ts (timezone offset, price precision, gap shifts), viewport.ts (padding) and axisTicks.ts (caches) is shared by every chart instance; the app mounts one ChartStage and one useChartBars, so nothing is shared wrongly today (a second chart on other data would overwrite the gap shifts: make it per instance first)
 initInstanced swallows shader and link errors and falls back to the CPU geometry path; no test compiles GLSL
 marker stacking sign differs between backends because screen y grows downward in Canvas2D and NDC y grows upward in WebGL
 overlay batch key is ov plus the id (or first point time) plus the style; overlays that disappear are dropped each frame
