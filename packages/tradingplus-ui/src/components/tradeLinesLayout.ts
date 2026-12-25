@@ -1,4 +1,4 @@
-import type { Side } from '../trading/paperEngine'
+import type { Side } from '../trading/tradingApi'
 import { local } from '../data'
 import { currentFontStack } from '../state/themeValues'
 

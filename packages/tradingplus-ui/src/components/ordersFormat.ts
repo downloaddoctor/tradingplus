@@ -1,4 +1,4 @@
-import { ORDER_TZ } from '../trading/orders'
+import { ORDER_TZ } from '../trading/tradingApi'
 import { pnlColor, sideColor } from './uniform'
 
 // Formatters and day grouping helpers of the orders panel (OrdersPanel.tsx); pure.

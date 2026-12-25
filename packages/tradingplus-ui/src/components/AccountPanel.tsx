@@ -6,12 +6,12 @@ import { Icon } from './Icon'
 import { Modal } from './Modal'
 import { AccountOrders, AccountPerformance } from './OrdersPanel'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
-import type { FundsMove } from '../trading/accountCards'
+import type { FundsMove } from '../trading/tradingApi'
 import { amount, ccyOf } from './TradeCard'
 
 import { OPEN_ORDER_EVENT } from './TradeWidget'
 
-import type { Order } from '../trading/orders'
+import type { Order } from '../trading/tradingApi'
 
 const onCard = 'text-on-accent'
 import { mix } from './uniform'

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { closeDraft, useDraftOpen } from '../trading/accountChart'
+import { closeDraft, useDraftOpen } from '../trading/tradingApi'
 
 type Panel =
   | 'console'

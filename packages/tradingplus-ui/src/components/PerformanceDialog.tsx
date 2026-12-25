@@ -1,6 +1,6 @@
 import { Modal } from './Modal'
 import { pnlOf } from '../trading/tradingLayer'
-import type { AccountData } from '../trading/accountTypes'
+import type { AccountData } from '../trading/tradingApi'
 import { money, num, percent, r2, tone } from './ordersFormat'
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {

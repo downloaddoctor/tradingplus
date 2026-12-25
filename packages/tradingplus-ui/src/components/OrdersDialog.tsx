@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { Modal } from './Modal'
 import { DROP_LABEL, DropZone, TypeBadge, dropTone } from './DropZone'
 import { GHOST_BTN } from './Field'
-import { parseOrdersFile } from '../trading/orders'
-import type { OrdersParse } from '../trading/orders'
-import { useOrders } from '../trading/ordersStore'
+import { parseOrdersFile } from '../trading/tradingApi'
+import type { OrdersParse } from '../trading/tradingApi'
+import { useOrders } from '../trading/tradingApi'
 
 type Broker = 'Groww' | 'Upstox'
 

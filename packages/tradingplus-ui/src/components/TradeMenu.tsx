@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { brokerName as nameOf, pickBroker, useTrading } from '../trading/trading'
+import { brokerName as nameOf, pickBroker, useTrading } from '../trading/tradingApi'
 import { AccountScope, useAccount, useActiveKind } from '../trading/tradingLayer'
 import { trimmed as fmt } from '../format/format'
 import { Icon } from './Icon'

@@ -7,8 +7,8 @@ import {
   KINDS,
   KIND_LABEL,
   useTradeSettings
-} from '../trading/tradeSettings'
-import type { MarginKind, MarginProfile } from '../trading/tradeSettings'
+} from '../trading/tradingApi'
+import type { MarginKind, MarginProfile } from '../trading/tradingApi'
 
 const chip = (on: boolean) =>
   'flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold ' +

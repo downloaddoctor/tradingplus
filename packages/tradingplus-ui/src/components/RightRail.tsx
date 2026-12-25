@@ -8,9 +8,9 @@ import { SyncBadge } from './SyncBadge'
 import { useSync } from '../sync/sync'
 import { useStore } from '../state/store'
 import { revealTheme } from '../theme/themeReveal'
-import { refreshSplitsNow } from '../trading/splits'
-import { symKey } from '../trading/orders'
-import { useOrders } from '../trading/ordersStore'
+import { refreshSplitsNow } from '../trading/tradingApi'
+import { symKey } from '../trading/tradingApi'
+import { useOrders } from '../trading/tradingApi'
 import { errorToast, infoToast } from '../alerts/toastBuilders'
 
 // theme and shortcuts buttons: full foreground colour (the other rail buttons are muted until active)
