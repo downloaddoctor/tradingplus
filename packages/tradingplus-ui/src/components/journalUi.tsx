@@ -25,7 +25,7 @@ export const OUTCOMES: [Outcome, string, string][] = [
 export const outColor = (o: Outcome) =>
   OUTCOMES.find((x) => x[0] === o)?.[2] ?? 'var(--color-border)'
 
-export { fmtDateTime as when } from '../trading/format'
+export { fmtDateTime as when } from '../format/format'
 export const fmtR = (r: number) => (r >= 0 ? '+' : '-') + Math.abs(r).toFixed(2) + 'R'
 
 export const readFile = (f: File) =>

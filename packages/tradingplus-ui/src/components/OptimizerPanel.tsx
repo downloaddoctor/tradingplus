@@ -1,6 +1,6 @@
 import { fieldFull } from './Field'
 import { SMALL_BTN } from './uniform'
-import { fixed, signed } from '../trading/format'
+import { fixed, signed } from '../format/format'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Bar } from '@tradingplus/chart-engine'
 import { Dropdown } from './Dropdown'

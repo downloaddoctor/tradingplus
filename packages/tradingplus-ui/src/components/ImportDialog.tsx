@@ -5,7 +5,7 @@ import type { Bar, ParseResult, ImportMode } from '@tradingplus/data-adapters'
 import { Dropdown } from './Dropdown'
 import { Modal } from './Modal'
 import { DROP_LABEL, DropZone, TypeBadge, dropTone } from './DropZone'
-import { count } from '../trading/format'
+import { count } from '../format/format'
 
 interface ImportDialogProps {
   onImport: (bars: Bar[], name: string, mode: ImportMode) => void

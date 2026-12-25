@@ -1,5 +1,6 @@
 {
   "modules": {
+    "ui/format": { "allow": [] },
     "plusscript-lang": { "allow": [] },
     "data-adapters": { "allow": [] },
     "chart-engine": { "allow": ["data-adapters"] },
@@ -49,6 +50,7 @@
         "ui/chart",
         "ui/data",
         "ui/dev",
+        "ui/format",
         "ui/mcp",
         "ui/script",
         "ui/state",

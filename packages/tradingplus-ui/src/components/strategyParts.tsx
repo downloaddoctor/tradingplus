@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { pnlColor } from './uniform'
-import { f2, fmtStamp } from '../trading/format'
+import { f2, fmtStamp } from '../format/format'
 import type { Side } from '../script/strategyStats'
 
 export const GREEN = pnlColor(1)

@@ -4,9 +4,10 @@ import { Icon } from './Icon'
 
 const strong = 'text-strong'
 
-import { amount, ccyOf } from '../trading/format'
+import { amount } from '../format/format'
+import { ccyOf } from '../trading/format'
 
-// defined in trading/format.ts; re-exported for the panels that already import them from here
+// defined in format/format.ts and trading/format.ts; re-exported for the panels that already import them from here
 export { amount, ccyOf }
 
 function Coin({ name }: { name: string }) {

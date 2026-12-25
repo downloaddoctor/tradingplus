@@ -3,7 +3,7 @@ import { loadVersions, type ScriptVersion } from '../state/scriptHistory'
 import { useStore } from '../state/store'
 import { HAS_ALERT } from '../alerts/watchAlerts'
 import { LegendRow, paramsOf, statusOf } from './LegendRow'
-import { fmtDateTime } from '../trading/format'
+import { fmtDateTime } from '../format/format'
 
 export type LegendValues = Array<{ v: number; c: string }>
 

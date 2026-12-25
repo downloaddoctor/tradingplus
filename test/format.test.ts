@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   amount,
-  ccyOf,
   count,
   f2,
   fixed,
@@ -12,7 +11,8 @@ import {
   quotePrice,
   signed,
   volumeText
-} from '../packages/tradingplus-ui/src/trading/format'
+} from '../packages/tradingplus-ui/src/format/format'
+import { ccyOf } from '../packages/tradingplus-ui/src/trading/format'
 
 describe('trading format', () => {
   it('fixed and signed decimals', () => {

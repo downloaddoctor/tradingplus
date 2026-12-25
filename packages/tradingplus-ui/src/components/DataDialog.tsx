@@ -22,7 +22,7 @@ import { ProxyModal } from './ProxySetup'
 import { ProxyIcon, useProxyState } from './ProxyStatus'
 import { datasetSizes, listDatasets, loadDataset } from '../data/datasetStore'
 import type { DatasetInfo } from '../data/datasetStore'
-import { count as fmtCount, fmtDay as fmtDate } from '../trading/format'
+import { count as fmtCount, fmtDay as fmtDate } from '../format/format'
 
 // ONE dialog for data sources: a card per provider API (status, connect or disconnect, what it offers) with its cached
 // datasets folded underneath, the local proxy status on top, imported files at the bottom. Nothing here is provider

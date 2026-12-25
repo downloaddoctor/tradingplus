@@ -16,7 +16,7 @@ interface WatchlistProps {
 
 const REFRESH_MS = 15000
 
-import { quotePrice as fmtPrice } from '../trading/format'
+import { quotePrice as fmtPrice } from '../format/format'
 
 export function Watchlist({ grow = true, active, onSelect }: WatchlistProps) {
   const [quotes, setQuotes] = useState<Record<string, Quote>>({})

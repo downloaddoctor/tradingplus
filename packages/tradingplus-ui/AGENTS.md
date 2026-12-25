@@ -83,7 +83,7 @@ src/trading/ — paper, live broker and imported accounts behind one contract; t
  brokerLayer.ts — data layer of a live broker account: BrokerSource {id, label, sets, need, funds, watch, watchKey, pushed (broker's pushed order updates reload the shown tab), closedCount}, useBrokerSource, useLoginCash, liveBalance, rowsOf; sets cached through shared(), no polling except WATCH_MS 5000 while an order is unsettled; cash read once per account and again when a closed count changes
  chartPrice.ts — setChartPrice, useChartPrice: last chart price pushed from live candles so trade lines follow at once
  fills.ts — useFills(symbol): live executions of the broker account behind the chart symbol; reloads only on onForget
- format.ts — money, number, date and symbol display helpers (ccyOf, amount, signed, group, quotePrice, fmtDateTime, fmtStamp, nameOf and others)
+ format.ts — ccyOf (needs the broker registry) and nameOf (instrument label); the pure display helpers are in src/format/format.ts
  importedData.ts — useImportedData: AccountData from the orders store with split-adjusted orders and Yahoo LTP
  ltp.ts — useLtp(syms): Yahoo quotes every 30 s
  orderRules.ts — OrderRules, Segment, ruleError, estimateCharges (NSE rates, pure)
@@ -253,7 +253,7 @@ src/components/ — one file per UI piece plus use*.ts hooks; shared registries 
  SubPane.tsx — separate pane for overlay=false scripts: own plot and price scene regions, own y range with wheel and drag scaling (yz), resizable height, fills, bgcolor bands, shapes, hlines, replay cut line; pans and zooms the shared time viewport
  TopBar.tsx — top bar: symbol search button (typing a letter opens SymbolSearch, a digit opens IntervalDialog), DataDialog (event DATA_SOURCES_EVENT), LayoutMenu, favourite interval tabs and interval menu, chart type, indicators menu (stock indicators are script indicators), undo and redo, Replay, TradeMenu, fullscreen
  Tooltip.tsx — GlobalTooltip (mounted once in App): every title attribute becomes the app tooltip, [Ctrl + Z] becomes key chips, Title: detail splits into two lines; Tooltip wrapper sets data-tip-* attributes
- TradeCard.tsx — Card (account card of an open position, pending order or closed trade) and Timeline; re-exports amount and ccyOf from trading/format
+ TradeCard.tsx — Card (account card of an open position, pending order or closed trade) and Timeline; re-exports amount (format/format) and ccyOf (trading/format)
  TradeLines.tsx — order, position and draft lines on the scene canvas (layer 70, plus the price strip): drag entry chips to move orders, drag TP and SL out of a chip, remove button, reads only useAccount data (never the account kind): open position and waiting orders come as OpenItem and PendingItem, a click or double click opens the order panel (waiting order: edit 'order' via PendingItem.modify with price, qty, TP, SL; position: edit 'position' with SL and TP only via OpenItem.setExits), accounts with confirmCancel (tradingLayer sets it false for a One tap login) ask through ConfirmDialog first, the others act at once; accounts with noStops (Navia) refuse a drag or panel edit that would make a stop order, with a toast; an edit sent from here pins its price, SL and TP in state moving (moveTo, key order id or pos) so the line stays on the new value until the broker list agrees, on failure or 10 s after success; chip offset in local key CHIP_KEY; layout in tradeLinesLayout.ts, painting in tradeLinesPaint.ts
  StrategyPanel.tsx — strategy report side panel: header with title, chips and the net result, then a pill tab bar; Overview (KPI cards, equity over drawdown with buy and hold line, hover read-out and Regular or Percent toggle, long vs short cards, win/loss bar, P&L distribution), Performance (tables per side All, Long, Short, risk-adjusted figures), Trades (All, Long, Short filter, sort Latest, Best or Worst, cards with side stripe and P&L bar, 200 per page, click focuses, Replay) and Settings (properties, strategy settings, inputs, Optimizer); initial capital read from the Strategy group input (default 10000)
  strategyParts.tsx — shared pieces of the strategy report: colours, number formatters, Chip, Segmented, Card, Kpi, Kv, StatTable, RowDef → StrategyPanel.tsx
@@ -348,6 +348,7 @@ drawings saved before wall-clock storage stay in old gap-closed time on gapped d
 
 ## MAP
 src/data/** → MODULES
+src/format/** → MODULES
 src/bars/** → MODULES
 src/state/** → MODULES
 src/chart/** → MODULES

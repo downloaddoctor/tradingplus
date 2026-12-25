@@ -4,7 +4,7 @@ import type { Bar } from '@tradingplus/chart-engine'
 import { OptimizerPanel } from './OptimizerPanel'
 import { buildReport } from '../script/strategyStats'
 import type { ReportMeta } from '../script/strategyStats'
-import { f2, fp, fs } from '../trading/format'
+import { f2, fp, fs } from '../format/format'
 import { EquityDrawdown, PnlHistogram } from './strategyCharts'
 import {
   Card,

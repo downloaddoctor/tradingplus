@@ -57,7 +57,7 @@ test/ — vitest unit tests (geometry.test.ts, barColumns.test.ts, paperEngine.t
 pnpm check:ui — tsc --noEmit on the ui package; pnpm check:pkgs — tsc -p on the tsconfig.json of the other four packages
 pnpm format and pnpm format:check — prettier on git-changed files only (scripts/prettier-changed.cjs); pnpm format:all formats everything; CI checks everything (single quotes, LF, see prettier.config.mjs and .editorconfig)
 ## LAYERS
-ui layering — data < state < theme < (chart, bars, script, alerts, trading, workspace, mcp, dev) < sync < components < app
+ui layering — data, format < state < theme < (chart, bars, script, alerts, trading, workspace, mcp, dev) < sync < components < app
  logic folders never import components/; toasts from logic go through window event PRICE_EVENT (alerts/toastEvents.ts), rendered by components/AlertToasts.tsx
  seams that avoid back-edges: data/lab.ts LAB flag; bootstrap(prepare?) in bars/remoteData.ts (App passes startTestLab); state/chartId.ts, drawingStyle.ts, scriptHistory.ts, themeStyle.ts
  ui/components may import everything except ui/app and ui/workers; ui/app everything except ui/theme and ui/workers

@@ -8,7 +8,7 @@ import type { AlertCond, AlertTrigger } from '../alerts/priceAlertMeta'
 import { Icon } from './Icon'
 import { Dropdown } from './Dropdown'
 import { instrumentLabel } from '@tradingplus/data-adapters'
-import { fmtDateTime as fmtDate } from '../trading/format'
+import { fmtDateTime as fmtDate } from '../format/format'
 
 const TRIGGERS: { id: AlertTrigger; label: string; desc: string }[] = [
   { id: 'once', label: 'Once only', desc: 'Triggers once when condition is met' },

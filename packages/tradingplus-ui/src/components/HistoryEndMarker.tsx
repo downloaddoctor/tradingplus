@@ -1,4 +1,4 @@
-import { count } from '../trading/format'
+import { count } from '../format/format'
 
 const TEXT = {
   start: {

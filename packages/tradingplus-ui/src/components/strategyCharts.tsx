@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { Bucket } from '../script/strategyStats'
-import { f2 } from '../trading/format'
+import { f2 } from '../format/format'
 import { GREEN, RED } from './strategyParts'
 
 const CW = 400

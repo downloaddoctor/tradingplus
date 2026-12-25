@@ -9,7 +9,7 @@ import { instrumentLabel } from '@tradingplus/data-adapters'
 import { pageUnseen, showNotification } from '../alerts/notify'
 import { PRICE_EVENT, PRICE_FLASH_MS, fireToast } from '../alerts/toastEvents'
 import type { OrderKind, PriceToast, ToastExtra } from '../alerts/toastEvents'
-import { fmtClock as clock } from '../trading/format'
+import { fmtClock as clock } from '../format/format'
 import {
   heldToast,
   priceAlertToast,

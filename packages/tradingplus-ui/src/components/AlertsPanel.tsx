@@ -6,7 +6,7 @@ import { useStore } from '../state/store'
 import { Icon } from './Icon'
 import { COND_LABELS } from '../alerts/priceAlertMeta'
 import { WatchAlerts } from './WatchAlerts'
-import { fmtClock } from '../trading/format'
+import { fmtClock } from '../format/format'
 import { ToastCard } from './AlertToasts'
 
 type Tab = 'price' | 'indicator' | 'log'

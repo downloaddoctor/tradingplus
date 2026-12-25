@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from './Icon'
 
-import { count, plain as fmt } from '../trading/format'
+import { count, plain as fmt } from '../format/format'
 
 export interface RowStatus {
   text: string
