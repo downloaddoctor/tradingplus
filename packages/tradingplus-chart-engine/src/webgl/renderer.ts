@@ -1,6 +1,13 @@
-import { Bar, visibleWindow, createProjection, ChartType, Viewport, OverlaySpec } from '../scale'
-import { decimatePoints, markerRadius, markerStackOffset, DOT_STYLES, BAR_STYLES } from '../scale'
-import type { CandleStyle } from '../scale'
+import { Bar, visibleWindow, createProjection, Viewport } from '../scale'
+import {
+  candleBodyWidth,
+  decimatePoints,
+  markerRadius,
+  markerStackOffset,
+  DOT_STYLES,
+  BAR_STYLES
+} from '../scale'
+import type { RenderOptions } from '../scale'
 import { defaultViewport } from '../viewport'
 import { VS, FS, VS_C } from './shaders'
 import {
@@ -17,21 +24,6 @@ import {
 import { F32Buf } from './vertexBuf'
 import { INST_F, INST_STRIDE, instPrefixHash, fillInst } from './instances'
 import type { InstCache, InstProg } from './instances'
-
-export interface WebGLRenderOptions {
-  candle?: CandleStyle
-  type?: ChartType
-  grid?: { x: number[]; y: number[] }
-  background?: string
-  gridColor?: string
-  hideGridX?: boolean
-  transparent?: boolean
-  hideGridY?: boolean
-  showVolume?: boolean
-  overlays?: OverlaySpec[]
-  shades?: import('../scale').ShadeSpec[]
-  shadesRev?: number
-}
 
 // Shared scratch writer for plain overlay lines (rebuilt on every pan frame; no per-frame number[] growth)
 const OV_BUF = new F32Buf()
@@ -97,7 +89,7 @@ export class WebGLRenderer {
     this.gl.viewport(0, 0, this.width, this.height)
   }
 
-  render(bars: Bar[], viewport?: Viewport, options: WebGLRenderOptions = {}) {
+  render(bars: Bar[], viewport?: Viewport, options: RenderOptions = {}) {
     const { gl } = this
     const [bgR, bgG, bgB] = hexToRgb(options.background ?? '#000000')
     if (options.transparent) gl.clearColor(0, 0, 0, 0)
@@ -200,25 +192,7 @@ export class WebGLRenderer {
 
     const { start, end } = visibleWindow(bars, vp.left, vp.right)
     const visibleCount = Math.max(1, end - start)
-    // Candle body: ~75% of bar spacing, so zooming in gives wide candles.
-    const barStep =
-      end - start > 1
-        ? bars[start + 1].time - bars[start].time
-        : bars.length > 1
-          ? bars[1].time - bars[0].time
-          : 60
-    const spacingPx = (this.width * barStep) / Math.max(1e-9, vp.right - vp.left)
-    // Whole-pixel body with a 1-2px gap so candles stay crisp at any zoom.
-    // Same body rule as the first demo: whole-pixel body, gap 1-2px or more, never hidden.
-    const candleWidthPx = Math.max(
-      1,
-      Math.min(
-        240,
-        spacingPx < 4
-          ? Math.max(1, Math.floor(spacingPx) - 1)
-          : Math.round(spacingPx) - (spacingPx < 8 ? 1 : Math.max(2, Math.round(spacingPx * 0.2)))
-      )
-    )
+    const candleWidthPx = candleBodyWidth(bars, start, end, vp, this.width)
     const coarse = candleWidthPx <= 1.6
 
     // Volume pane: independent scale across the bottom of the canvas.
@@ -790,7 +764,7 @@ export class WebGLRenderer {
     end: number,
     vp: Viewport,
     candleWidthPx: number,
-    options: WebGLRenderOptions,
+    options: RenderOptions,
     wicksOnly: boolean
   ): void {
     const { gl } = this

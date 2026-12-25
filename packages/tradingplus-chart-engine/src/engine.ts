@@ -1,23 +1,8 @@
-import { Bar, ChartType, Viewport, OverlaySpec, CandleStyle, ShadeSpec } from './scale'
+import type { Bar, Viewport, RenderOptions } from './scale'
 import { WebGLRenderer } from './webgl/renderer'
 import { Canvas2DRenderer } from './canvas2d/renderer'
 
-export interface RenderOptions {
-  type?: ChartType
-  grid?: { x: number[]; y: number[] }
-  background?: string
-  gridColor?: string
-  hideGridX?: boolean
-  /** clear to alpha 0 so a layer below the canvas shows through */
-  transparent?: boolean
-  hideGridY?: boolean
-  showVolume?: boolean
-  candle?: CandleStyle
-  overlays?: OverlaySpec[]
-  /** bands drawn first (behind grid and candles); shadesRev must change whenever shades change */
-  shades?: ShadeSpec[]
-  shadesRev?: number
-}
+export type { RenderOptions }
 
 export class ChartRenderer {
   /** Which backend was successfully created — useful for diagnostics. */

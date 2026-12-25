@@ -541,3 +541,47 @@ export function formatCrosshairTime(t: number, spanSeconds: number, barSeconds =
   if (barSeconds >= 86400 || (midnight && spanSeconds > 2 * 86400)) return date
   return `${date}  ${hm12(f)}`
 }
+
+/** Options of one render call: the one definition for the engine and both backends. */
+export interface RenderOptions {
+  type?: ChartType
+  grid?: { x: number[]; y: number[] }
+  background?: string
+  gridColor?: string
+  hideGridX?: boolean
+  /** clear to alpha 0 so a layer below the canvas shows through */
+  transparent?: boolean
+  hideGridY?: boolean
+  showVolume?: boolean
+  candle?: CandleStyle
+  overlays?: OverlaySpec[]
+  /** bands drawn first (behind grid and candles); shadesRev must change whenever shades change */
+  shades?: ShadeSpec[]
+  shadesRev?: number
+}
+
+/** Whole-pixel candle body width: about 80% of the bar spacing with a 1-2px gap, never hidden. The one rule of both backends. */
+export function candleBodyWidth(
+  bars: Bar[],
+  start: number,
+  end: number,
+  vp: Viewport,
+  widthPx: number
+): number {
+  const barStep =
+    end - start > 1
+      ? bars[start + 1].time - bars[start].time
+      : bars.length > 1
+        ? bars[1].time - bars[0].time
+        : 60
+  const spacingPx = (widthPx * barStep) / Math.max(1e-9, vp.right - vp.left)
+  return Math.max(
+    1,
+    Math.min(
+      240,
+      spacingPx < 4
+        ? Math.max(1, Math.floor(spacingPx) - 1)
+        : Math.round(spacingPx) - (spacingPx < 8 ? 1 : Math.max(2, Math.round(spacingPx * 0.2)))
+    )
+  )
+}

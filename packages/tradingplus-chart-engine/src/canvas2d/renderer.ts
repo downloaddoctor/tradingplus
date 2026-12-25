@@ -1,6 +1,13 @@
-import { Bar, visibleWindow, createProjection, ChartType, Viewport, OverlaySpec } from '../scale'
-import { decimatePoints, markerRadius, markerStackOffset, DOT_STYLES, BAR_STYLES } from '../scale'
-import type { CandleStyle } from '../scale'
+import { Bar, visibleWindow, createProjection, Viewport } from '../scale'
+import {
+  candleBodyWidth,
+  decimatePoints,
+  markerRadius,
+  markerStackOffset,
+  DOT_STYLES,
+  BAR_STYLES
+} from '../scale'
+import type { RenderOptions } from '../scale'
 import { defaultViewport } from '../viewport'
 
 const UP = '#089981'
@@ -9,21 +16,6 @@ const DOWN = '#f23645'
 const GRID = '#1a1a1a'
 const BG = '#000000'
 const VOL_PANE_FRAC = 0.15
-
-export interface Canvas2DRenderOptions {
-  candle?: CandleStyle
-  type?: ChartType
-  grid?: { x: number[]; y: number[] }
-  background?: string
-  gridColor?: string
-  hideGridX?: boolean
-  transparent?: boolean
-  hideGridY?: boolean
-  showVolume?: boolean
-  overlays?: OverlaySpec[]
-  shades?: import('../scale').ShadeSpec[]
-  shadesRev?: number
-}
 
 export class Canvas2DRenderer {
   private ctx: CanvasRenderingContext2D
@@ -47,7 +39,7 @@ export class Canvas2DRenderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
 
-  render(bars: Bar[], viewport?: Viewport, options: Canvas2DRenderOptions = {}) {
+  render(bars: Bar[], viewport?: Viewport, options: RenderOptions = {}) {
     const { ctx, width, height } = this
     if (!width || !height || bars.length === 0) return
 
@@ -154,25 +146,7 @@ export class Canvas2DRenderer {
 
     const { start, end } = visibleWindow(bars, vp.left, vp.right)
     const visibleCount = Math.max(1, end - start)
-    // Candle body: ~75% of bar spacing, so zooming in gives wide candles.
-    const barStep =
-      end - start > 1
-        ? bars[start + 1].time - bars[start].time
-        : bars.length > 1
-          ? bars[1].time - bars[0].time
-          : 60
-    const spacingPx = (width * barStep) / Math.max(1e-9, vp.right - vp.left)
-    // Whole-pixel body with a 1-2px gap so candles stay crisp at any zoom.
-    // Same body rule as the first demo: whole-pixel body, gap 1-2px or more, never hidden.
-    const candleWidth = Math.max(
-      1,
-      Math.min(
-        240,
-        spacingPx < 4
-          ? Math.max(1, Math.floor(spacingPx) - 1)
-          : Math.round(spacingPx) - (spacingPx < 8 ? 1 : Math.max(2, Math.round(spacingPx * 0.2)))
-      )
-    )
+    const candleWidth = candleBodyWidth(bars, start, end, vp, width)
     const coarse = candleWidth <= 1.6
 
     // Volume pane: independent scale fixed to the bottom of the canvas.

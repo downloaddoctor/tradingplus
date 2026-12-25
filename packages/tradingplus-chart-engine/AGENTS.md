@@ -8,8 +8,8 @@ src/index.ts — exports ChartRenderer, RenderOptions, scale helpers (realTime, 
  exported from src/scale.ts but not from index.ts: decimatePoints, markerStackOffset, DOT_STYLES, BAR_STYLES, DIRECTIONAL_MARKER_STYLES, MONTHS, fld, hm12, tzOffsetMin
 
 ## MODULES
-src/engine.ts — ChartRenderer(canvas): tries WebGLRenderer, falls back to Canvas2DRenderer; backend = webgl2 or canvas2d; render, resize, destroy; RenderOptions
-src/scale.ts — chartTime (inverse of realTime), Bar (re-export of data-adapters type), ChartType, Timeframe, Viewport, PriceRange, Projection, PointCols, ShadeSpec, OverlaySpec, CandleStyle; priceRange, priceRangeIn, aggregateBars, aggregateTail, visibleWindow, createProjection, markerRadius, decimatePoints; timezone, gap-shift and price format state
+src/engine.ts — ChartRenderer(canvas): tries WebGLRenderer, falls back to Canvas2DRenderer; backend = webgl2 or canvas2d; render, resize, destroy; re-exports RenderOptions from scale.ts
+src/scale.ts — chartTime (inverse of realTime), Bar (re-export of data-adapters type), ChartType, Timeframe, Viewport, PriceRange, Projection, PointCols, ShadeSpec, OverlaySpec, CandleStyle; priceRange, priceRangeIn, aggregateBars, aggregateTail, visibleWindow, createProjection, markerRadius, decimatePoints; timezone, gap-shift and price format state; RenderOptions (the one options type of the engine and both backends), candleBodyWidth (the one candle body width rule of both backends)
 src/viewport.ts — defaultViewport (last 200 bars), viewportForWindow, panViewport, zoomViewport, panPriceViewport, zoomPriceViewport, setViewportPadding
 src/axisTicks.ts — axisTicks(bars, left, right, widthPx, barSeconds, measure) → AxisTick[]
 src/indicators.ts — sma, ema, rsi, macd, bollinger over bar closes (timestamped points)
@@ -48,7 +48,7 @@ overlay batch key is ov plus the id (or first point time) plus the style; overla
 setTimeShiftsFromBars assumes same-history appends so only the tail is rescanned
 
 ## DEBT
-src/canvas2d/renderer.ts and src/webgl/renderer.ts duplicate render option interfaces and the candle width rule
+src/canvas2d/renderer.ts and src/webgl/renderer.ts still duplicate the per-type draw loops (volume, candles, markers)
 src/webgl/renderer.ts holds the per-type draw paths in one long render()
 
 ## MAP
