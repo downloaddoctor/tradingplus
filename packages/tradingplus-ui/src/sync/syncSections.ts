@@ -295,6 +295,11 @@ const save = (): void => {
   }, 300)
 }
 
+const meta = (): Record<string, Meta> => {
+  if (!metas) throw new Error('sync versions not loaded')
+  return metas
+}
+
 export const available = (sec: Sec): boolean => !!metas && (SECTIONS[sec].ready?.() ?? true)
 
 // drawings belong to a layout, so each own layout has its own versions
@@ -304,9 +309,9 @@ const slotOf = (sec: Sec): string =>
 function stamp(sec: Sec, me: string): { items: Items; changed: string[] } {
   const slot = slotOf(sec)
   const items = SECTIONS[sec].read()
-  const next = track(metas![slot], items, me, Date.now())
-  const isNew = !metas![slot]
-  metas![slot] = next.meta
+  const next = track(meta()[slot], items, me, Date.now())
+  const isNew = !meta()[slot]
+  meta()[slot] = next.meta
   if (isNew || next.changed.length > 0) save()
   return { items, changed: isNew ? [] : next.changed }
 }
@@ -321,13 +326,13 @@ export function localEdits(sec: Sec, me: string): Entry[] {
   if (old && !switched && refs.every((x, i) => x === old.refs[i])) return []
   seen[sec] = { slot, refs }
   const { items, changed } = stamp(sec, me)
-  return switched ? [] : entries(metas![slot], items, changed)
+  return switched ? [] : entries(meta()[slot], items, changed)
 }
 
 /** Every version of a section; call only when it is available and localEdits() has been sent. */
 export function everything(sec: Sec, me: string): Entry[] {
   const { items } = stamp(sec, me)
-  return entries(metas![slotOf(sec)], items)
+  return entries(meta()[slotOf(sec)], items)
 }
 
 /** Applies the newer incoming versions; true when something here changed. */
@@ -343,10 +348,10 @@ export async function applyEntries(sec: Sec, me: string, incoming: Entry[]): Pro
     (e) =>
       e &&
       (e.del || SECTIONS[sec].valid(e.v)) &&
-      !(sec === 'paper' && e.t === 0 && metas![slot][e.k]?.t === 0 && traded(e.k))
+      !(sec === 'paper' && e.t === 0 && meta()[slot][e.k]?.t === 0 && traded(e.k))
   )
-  const next = merge(metas![slot], items, good)
-  metas![slot] = next.meta
+  const next = merge(meta()[slot], items, good)
+  meta()[slot] = next.meta
   save()
   if (next.changed.length === 0) return false
   await SECTIONS[sec].write(next.items, next.changed)

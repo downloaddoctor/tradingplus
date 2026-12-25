@@ -443,16 +443,27 @@ export function usePaperTicker(): void {
         // retried on the next poll
       }
     }
+    // one poll at a time: the background timer, the visible timer and visibilitychange can fire together
+    let flying = false
+    const guarded = async () => {
+      if (flying) return
+      flying = true
+      try {
+        await load()
+      } finally {
+        flying = false
+      }
+    }
     // a hidden tab skips the visible poll and throttles timers: poll slowly in the background and at once on return
     const onShow = () => {
-      if (tabShown()) void load()
+      if (tabShown()) void guarded()
     }
     document.addEventListener('visibilitychange', onShow)
     const bg = window.setInterval(() => {
-      if (!tabShown()) void load()
+      if (!tabShown()) void guarded()
     }, 15000)
-    void load()
-    const stop = visibleInterval(() => void load(), POLL_MS)
+    void guarded()
+    const stop = visibleInterval(() => void guarded(), POLL_MS)
     return () => {
       ctl.abort()
       stop()

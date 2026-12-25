@@ -229,12 +229,19 @@ function unwatch(id: string): void {
   retryTimers.delete(id)
 }
 
+let sweeper: ReturnType<typeof setInterval> | undefined
 function start(): void {
+  sweeper ??= setInterval(() => {
+    const old = links.filter((l) => Date.now() - l.made > LIFE_MS)
+    if (old.length) void settle(old)
+  }, 600000)
   for (const l of links) watch(l)
 }
 
 /** Stops every watch (tests, and when no link is left). */
 export function haltExitLinks(): void {
+  clearInterval(sweeper)
+  sweeper = undefined
   for (const id of [...feeds.keys()]) unwatch(id)
 }
 
