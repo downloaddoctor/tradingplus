@@ -3,9 +3,7 @@ import { NumberField, TextField } from './Field'
 import { BrokerLoginModal } from './BrokerLoginModal'
 import { NewAccountDialog } from './NewAccountDialog'
 import { Modal } from './Modal'
-import { useOrders } from '../trading/tradingApi'
-import { useTrading } from '../trading/tradingApi'
-import { DEFAULTS } from '../trading/tradingApi'
+import { useOrders, useTrading, DEFAULTS } from '../trading/tradingApi'
 
 /**
  * THE 'New account' flow: pick demo / broker / imported orders, then the demo form or the broker login.

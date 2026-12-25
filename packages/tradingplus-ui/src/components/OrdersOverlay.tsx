@@ -1,13 +1,17 @@
 import { useCallback, useMemo } from 'react'
-import { adjustOrders, useSplitsFor } from '../trading/tradingApi'
+import {
+  adjustOrders,
+  useSplitsFor,
+  symKey,
+  useOrders,
+  openLotsOf,
+  tradesOf,
+  useChartExecutions,
+  useFills
+} from '../trading/tradingApi'
 import { createProjection } from '@tradingplus/chart-engine'
 import type { Bar, Viewport } from '@tradingplus/chart-engine'
-import { symKey } from '../trading/tradingApi'
-import { useOrders } from '../trading/tradingApi'
-import { openLotsOf, tradesOf } from '../trading/tradingApi'
-import { useChartExecutions } from '../trading/tradingApi'
 import { instrumentKey } from '@tradingplus/data-adapters'
-import { useFills } from '../trading/tradingApi'
 import { pnlColor } from './uniform'
 import { execPainter, paintTrip } from './execPaint'
 import { useScenePaint } from './SceneCanvas'

@@ -6,8 +6,7 @@ import { Card, Timeline } from './TradeCard'
 import { pnlOf, useAccount } from '../trading/tradingLayer'
 import { Modal } from './Modal'
 import { tradeToast } from '../alerts/toastBuilders'
-import type { ClosedItem, DroppedItem, OpenItem, PendingItem } from '../trading/tradingApi'
-import type { Order } from '../trading/tradingApi'
+import type { ClosedItem, DroppedItem, OpenItem, PendingItem, Order } from '../trading/tradingApi'
 
 import {
   stamp,

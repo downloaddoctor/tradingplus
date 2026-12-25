@@ -1,7 +1,6 @@
 import { useMemo, useRef } from 'react'
 import type { Bar } from '@tradingplus/chart-engine'
-import { symKey } from '../trading/tradingApi'
-import { useChartSplits } from '../trading/tradingApi'
+import { symKey, useChartSplits } from '../trading/tradingApi'
 
 const wall = (b: Bar) => b.rt ?? b.time
 

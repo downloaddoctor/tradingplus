@@ -5,16 +5,17 @@ import { stepKeys, TextField, Toggle } from './Field'
 import { SizeField } from './SizeField'
 import { LABEL_CLS, mix, sideColor } from './uniform'
 import { group as fmt } from '../format/format'
-import { contractOf, isIndianSym } from '../trading/tradingApi'
-import { snapPrice, useOrderRules } from '../trading/tradingApi'
+import {
+  contractOf,
+  isIndianSym,
+  snapPrice,
+  useOrderRules,
+  estimateCharges,
+  useTradeSettings
+} from '../trading/tradingApi'
+import type { Segment, BrokerMargin, OrderType, Ticket, Side } from '../trading/tradingApi'
 import { useAdapter } from '../trading/tradingLayer'
-import { estimateCharges } from '../trading/tradingApi'
-import type { Segment } from '../trading/tradingApi'
 import { instrumentLabel } from '@tradingplus/data-adapters'
-import type { BrokerMargin } from '../trading/tradingApi'
-import { useTradeSettings } from '../trading/tradingApi'
-import type { OrderType, Ticket } from '../trading/tradingApi'
-import type { Side } from '../trading/tradingApi'
 
 // the quote feed carries a single last price (no bid / ask), so buy and sell are the same price
 const SPREAD = 0

@@ -8,28 +8,27 @@ import {
   parseInstrument
 } from '@tradingplus/data-adapters'
 import { useAdapter } from '../trading/tradingLayer'
-import { isIndianSym, levelError } from '../trading/tradingApi'
-import { onForget } from '../trading/tradingApi'
+import {
+  isIndianSym,
+  levelError,
+  onForget,
+  useTradeSettings,
+  useCurrentLogin,
+  snapTicket,
+  tradeKey,
+  usePaperTicker,
+  useOrderRules,
+  usePrice,
+  useTrading,
+  ruleError
+} from '../trading/tradingApi'
+import type { Side, OrderRules, LiveRow, OrderType, Ticket } from '../trading/tradingApi'
 import { Modal } from './Modal'
 import { OrderPanel } from './OrderPanel'
 import { useGrowOnly } from './useGrowOnly'
 import { tradeToast } from '../alerts/toastBuilders'
 import { useStore } from '../state/store'
 import { getViewport } from '../chart/viewportStore'
-import { useTradeSettings } from '../trading/tradingApi'
-import { useCurrentLogin } from '../trading/tradingApi'
-import type { Side } from '../trading/tradingApi'
-import {
-  snapTicket,
-  tradeKey,
-  usePaperTicker,
-  useOrderRules,
-  usePrice,
-  useTrading
-} from '../trading/tradingApi'
-import { ruleError } from '../trading/tradingApi'
-import type { OrderRules } from '../trading/tradingApi'
-import type { LiveRow, OrderType, Ticket } from '../trading/tradingApi'
 
 // changes whenever a broker login is added, removed or switched
 const logins = () =>

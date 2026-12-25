@@ -8,15 +8,20 @@ import { instrumentLabel, parseInstrument } from '@tradingplus/data-adapters'
 import { Popup, PopupDivider, PopupItem } from './Popup'
 import { getCrosshair, useCrosshair } from '../chart/crosshairStore'
 import { drawingId, useStore } from '../state/store'
-import { menuPrice, snapPrice, usePrice, useTrading } from '../trading/tradingApi'
-import { currentAdapter } from '../trading/tradingApi'
-import { restingType as typeAt } from '../trading/tradingApi'
-import type { OrderType } from '../trading/tradingApi'
-import type { Side } from '../trading/tradingApi'
-import { symKey } from '../trading/tradingApi'
-import { useOrders } from '../trading/tradingApi'
-import { positionsOf } from '../trading/tradingApi'
-import { adjustOrders, useSplits } from '../trading/tradingApi'
+import {
+  menuPrice,
+  snapPrice,
+  usePrice,
+  useTrading,
+  currentAdapter,
+  restingType as typeAt,
+  symKey,
+  useOrders,
+  positionsOf,
+  adjustOrders,
+  useSplits
+} from '../trading/tradingApi'
+import type { OrderType, Side } from '../trading/tradingApi'
 
 const icon = (d: string) => (
   <svg
