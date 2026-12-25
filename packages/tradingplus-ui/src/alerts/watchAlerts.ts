@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { BoundedMap, applyUpdate, market } from '@tradingplus/data-adapters'
+import { toSeriesData } from '../bars/seriesData'
 import type { Bar, LiveUpdate } from '@tradingplus/data-adapters'
 import { aggregateBars } from '@tradingplus/chart-engine'
 import { alertHit } from './priceAlertMeta'
@@ -82,14 +83,7 @@ function ask(source: string, inputs: Record<string, number | string>, bars: Bar[
           source,
           live: false,
           inputs,
-          data: {
-            time: Float64Array.from(bars, (b) => b.time),
-            open: Float64Array.from(bars, (b) => b.open),
-            high: Float64Array.from(bars, (b) => b.high),
-            low: Float64Array.from(bars, (b) => b.low),
-            close: Float64Array.from(bars, (b) => b.close),
-            volume: Float64Array.from(bars, (b) => b.volume ?? 0)
-          }
+          data: toSeriesData(bars)
         })
       })
   )
@@ -148,7 +142,7 @@ async function runIndicators(feed: Feed): Promise<void> {
   running.add(id)
   try {
     const tf = curTf
-    const bars = feed.step === tf ? feed.bars.slice() : aggregateBars(feed.bars, tf)
+    const bars = feed.step === tf ? feed.bars : aggregateBars(feed.bars, tf)
     if (bars.length < 3) return
     const lastT = bars[bars.length - 1].time
     const nowS = Math.floor(Date.now() / 1000)

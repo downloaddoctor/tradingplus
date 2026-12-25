@@ -22,7 +22,7 @@
       ]
     },
     "ui/ai": { "allow": ["ui/data", "ui/script"] },
-    "ui/alerts": { "allow": ["chart-engine", "data-adapters", "ui/state"] },
+    "ui/alerts": { "allow": ["chart-engine", "data-adapters", "ui/bars", "ui/state"] },
     "ui/trading": { "allow": ["data-adapters", "ui/alerts", "ui/data"] },
     "ui/workspace": { "allow": ["data-adapters", "ui/data"] },
     "ui/mcp": {
