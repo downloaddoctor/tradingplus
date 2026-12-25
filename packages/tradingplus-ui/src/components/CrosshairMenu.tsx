@@ -2,7 +2,7 @@ import { COLOR } from '../state/tokens'
 import { useEffect, useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { formatPrice } from '@tradingplus/chart-engine'
+import { formatPrice, realTime } from '@tradingplus/chart-engine'
 import type { Viewport } from '@tradingplus/chart-engine'
 import { instrumentLabel, parseInstrument } from '@tradingplus/data-adapters'
 import { Popup, PopupDivider, PopupItem } from './Popup'
@@ -217,7 +217,7 @@ export function CrosshairMenu({ viewport, symbol }: { viewport: Viewport; symbol
                   useStore.getState().addDrawing({
                     id: drawingId(),
                     tool: 'hline',
-                    points: [{ time: c?.time ?? viewport.right, price: menu.price }],
+                    points: [{ time: realTime(c?.time ?? viewport.right), price: menu.price }],
                     color: COLOR.accent
                   })
                 })}

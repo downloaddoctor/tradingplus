@@ -2,7 +2,7 @@ import { COLOR } from '../state/tokens'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
-import { createProjection, fractionPrice } from '@tradingplus/chart-engine'
+import { chartTime, createProjection, fractionPrice, realTime } from '@tradingplus/chart-engine'
 import type { Bar, Viewport } from '@tradingplus/chart-engine'
 import { useStore, drawingId } from '../state/store'
 import type { Drawing, DrawingPoint, ToolType } from '../state/store'
@@ -184,12 +184,12 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
     }
   }, [])
 
-  const toPx = (p: DrawingPoint): Px => ({ x: proj.x(p.time), y: proj.y(p.price) })
+  const toPx = (p: DrawingPoint): Px => ({ x: proj.x(chartTime(p.time)), y: proj.y(p.price) })
 
   const toData = (x: number, y: number): DrawingPoint | null => {
     if (width <= 0 || height <= 0) return null
     return {
-      time: viewport.left + (x / width) * span,
+      time: realTime(viewport.left + (x / width) * span),
       price: fractionPrice(viewport, 1 - y / height)
     }
   }
@@ -201,20 +201,21 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
     if (!raw || magnet === 'off' || bars.length === 0) return raw
     const last = bars[bars.length - 1]
     const step = bars.length > 1 ? last.time - bars[bars.length - 2].time : 0
-    if (step > 0 && raw.time > last.time + step / 2) {
+    if (step > 0 && chartTime(raw.time) > last.time + step / 2) {
       // future area: no candles to attract to, so snap time to the next bar slots (price stays free)
-      const slot = last.time + Math.round((raw.time - last.time) / step) * step
+      const slot = last.time + Math.round((chartTime(raw.time) - last.time) / step) * step
       if (magnet === 'weak' && Math.abs(proj.x(slot) - x) > 14) return raw
-      return { time: slot, price: raw.price }
+      return { time: realTime(slot), price: raw.price }
     }
     let lo = 0
     let hi = bars.length - 1
     while (lo < hi) {
       const mid = (lo + hi) >> 1
-      if (bars[mid].time < raw.time) lo = mid + 1
+      if (bars[mid].time < chartTime(raw.time)) lo = mid + 1
       else hi = mid
     }
-    if (lo > 0 && raw.time - bars[lo - 1].time < bars[lo].time - raw.time) lo--
+    if (lo > 0 && chartTime(raw.time) - bars[lo - 1].time < bars[lo].time - chartTime(raw.time))
+      lo--
     const b = bars[lo]
     const bx = proj.x(b.time)
     let bestPrice = b.close
@@ -227,7 +228,7 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
       }
     }
     if (magnet === 'weak' && Math.hypot(bx - x, bestDy) > 14) return raw
-    return { time: b.time, price: bestPrice }
+    return { time: b.rt ?? b.time, price: bestPrice }
   }
 
   // Track the pointer so the preview can be re-snapped when Ctrl or the magnet changes without a mouse move.
@@ -531,11 +532,14 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
       dragPushedRef.current = true
       useStore.setState((s) => ({ past: [...s.past.slice(-49), s.drawings], future: [] }))
     }
-    const dx = data.time - drag.startPoint.time
+    const dx = chartTime(data.time) - chartTime(drag.startPoint.time)
     const dy = data.price - drag.startPoint.price
     if (drag.group) {
       for (const g of drag.group) {
-        const moved = g.points.map((p) => ({ time: p.time + dx, price: p.price + dy }))
+        const moved = g.points.map((p) => ({
+          time: realTime(chartTime(p.time) + dx),
+          price: p.price + dy
+        }))
         updateDrawing(g.id, (d) => ({ ...d, points: moved }))
       }
       return
@@ -553,7 +557,7 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
       next = drag.points.map((p) => ({ ...p, time: (snapData(x, y) ?? data).time }))
     } else {
       next = drag.points.map((p) => ({
-        time: p.time + dx,
+        time: realTime(chartTime(p.time) + dx),
         price: p.price + dy
       }))
     }

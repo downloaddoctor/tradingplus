@@ -3,6 +3,7 @@ import type { MutableRefObject, PointerEvent as ReactPointerEvent } from 'react'
 import {
   fractionPrice,
   panPriceViewport,
+  realTime,
   panViewport,
   zoomViewport
 } from '@tradingplus/chart-engine'
@@ -239,8 +240,8 @@ export function useChartPointer({
         box.style.height = Math.abs(cy - mq.y) + 'px'
       }
       const span = vp.right - vp.left || 1
-      const t0 = vp.left + (Math.min(mq.x, cx) / rect.width) * span
-      const t1 = vp.left + (Math.max(mq.x, cx) / rect.width) * span
+      const t0 = realTime(vp.left + (Math.min(mq.x, cx) / rect.width) * span)
+      const t1 = realTime(vp.left + (Math.max(mq.x, cx) / rect.width) * span)
       const pTop = fractionPrice(vp, 1 - Math.min(mq.y, cy) / rect.height)
       const pBot = fractionPrice(vp, 1 - Math.max(mq.y, cy) / rect.height)
       const st = useStore.getState()

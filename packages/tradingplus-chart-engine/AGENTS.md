@@ -4,12 +4,12 @@
 WebGL2 and Canvas2D candle renderer plus viewport, scale and axis math; TypeScript, DOM canvas only, no React
 
 ## ENTRY-POINTS
-src/index.ts — exports ChartRenderer, RenderOptions, scale helpers, axisTicks, indicators, viewport helpers
+src/index.ts — exports ChartRenderer, RenderOptions, scale helpers (realTime, chartTime, setTimeShiftsFromBars), axisTicks, indicators, viewport helpers
  exported from src/scale.ts but not from index.ts: decimatePoints, markerStackOffset, DOT_STYLES, BAR_STYLES, DIRECTIONAL_MARKER_STYLES, MONTHS, fld, hm12, tzOffsetMin
 
 ## MODULES
 src/engine.ts — ChartRenderer(canvas): tries WebGLRenderer, falls back to Canvas2DRenderer; backend = webgl2 or canvas2d; render, resize, destroy; RenderOptions
-src/scale.ts — Bar (re-export of data-adapters type), ChartType, Timeframe, Viewport, PriceRange, Projection, PointCols, ShadeSpec, OverlaySpec, CandleStyle; priceRange, priceRangeIn, aggregateBars, aggregateTail, visibleWindow, createProjection, markerRadius, decimatePoints; timezone, gap-shift and price format state
+src/scale.ts — chartTime (inverse of realTime), Bar (re-export of data-adapters type), ChartType, Timeframe, Viewport, PriceRange, Projection, PointCols, ShadeSpec, OverlaySpec, CandleStyle; priceRange, priceRangeIn, aggregateBars, aggregateTail, visibleWindow, createProjection, markerRadius, decimatePoints; timezone, gap-shift and price format state
 src/viewport.ts — defaultViewport (last 200 bars), viewportForWindow, panViewport, zoomViewport, panPriceViewport, zoomPriceViewport, setViewportPadding
 src/axisTicks.ts — axisTicks(bars, left, right, widthPx, barSeconds, measure) → AxisTick[]
 src/indicators.ts — sma, ema, rsi, macd, bollinger over bar closes (timestamped points)
@@ -35,6 +35,7 @@ axis ticks — candidate labels cached per level for a 7-span range; year, month
 candle geometry is pixel-snapped so 1px lines and edges land on whole device pixels
 WebGL canvas size is whole device pixels
 bar time is shifted when gaps are closed; Bar.rt holds real time; realTime(t) maps shifted to real time for labels and ticks
+drawing points are stored in wall-clock time (realTime) and projected with chartTime, so they survive interval changes on gapped data
 chart price never goes below 0 (pan and zoom clamp)
 time zoom never goes below a span of 600 seconds
 non-finite viewport falls back to defaultViewport

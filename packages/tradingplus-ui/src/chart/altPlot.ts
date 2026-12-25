@@ -1,5 +1,6 @@
 import { COLOR } from '../state/tokens'
 import { useStore, drawingId } from '../state/store'
+import { realTime } from '@tradingplus/chart-engine'
 import { getCrosshair } from './crosshairStore'
 
 /** Alt+H = horizontal line at the crosshair price, Alt+V = vertical line at the crosshair time. Returns true when handled. */
@@ -19,7 +20,7 @@ export function altPlot(e: KeyboardEvent): boolean {
   useStore.getState().addDrawing({
     id: drawingId(),
     tool,
-    points: [{ time: c.time, price: c.price }],
+    points: [{ time: realTime(c.time), price: c.price }],
     color: COLOR.accent
   })
   return true

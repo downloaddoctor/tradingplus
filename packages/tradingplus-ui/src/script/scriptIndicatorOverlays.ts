@@ -15,6 +15,18 @@ export function lowerBound(bars: Bar[], t: number): number {
   return lo
 }
 
+/** First index whose wall-clock time (Bar.rt, else time) is >= rt. Script results are aligned with this, since gap-closed chart time shifts when the timeline changes. */
+export function wallLowerBound(bars: Bar[], rt: number): number {
+  let lo = 0
+  let hi = bars.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if ((bars[mid].rt ?? bars[mid].time) < rt) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
 /**
  * Optional visible window: points outside [left, right] are skipped (one point of slack each side
  * so segments crossing the viewport edge still connect).
@@ -47,7 +59,7 @@ export function scriptIndicatorOverlays(
     if (ind.hidden || !r || r.overlay === false || bars.length === 0) continue
     // Result computed for another timeframe/data set: never draw it (stale until re-run lands).
     if (dataKey !== undefined && r.dataKey !== undefined && r.dataKey !== dataKey) continue
-    const offset = lowerBound(bars, r.firstTime)
+    const offset = wallLowerBound(bars, r.firstTime)
     if (bars.length > 1) {
       ;(r.hlines ?? []).forEach((price, k) => {
         out.push({

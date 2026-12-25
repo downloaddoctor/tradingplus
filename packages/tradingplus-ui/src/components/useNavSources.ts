@@ -3,7 +3,7 @@ import type { Bar } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
 import { DEFAULT_CHART_ID as CHART_ID } from '../state/chartId'
 import * as nav from '../script/navSources'
-import { lowerBound } from '../script/scriptIndicatorOverlays'
+import { wallLowerBound } from '../script/scriptIndicatorOverlays'
 
 type S = ReturnType<typeof useStore.getState>
 
@@ -55,12 +55,14 @@ export function useNavSources(d: Deps) {
         out.push({ id: si.id, ready: false, alerts: [], offset: 0 })
         continue
       }
-      out.push({
-        id: si.id,
-        ready: true,
-        alerts: r.alerts ?? [],
-        offset: lowerBound(displayBars, r.firstTime)
-      })
+      // the result must sit on the bars on screen: right after an interval change the bars can still be the old
+      // step's while dataKey is already new, and a baseline taken then would toast the whole new history
+      const offset = wallLowerBound(displayBars, r.firstTime)
+      if ((displayBars[offset]?.rt ?? displayBars[offset]?.time) !== r.firstTime) {
+        out.push({ id: si.id, ready: false, alerts: [], offset: 0 })
+        continue
+      }
+      out.push({ id: si.id, ready: true, alerts: r.alerts ?? [], offset })
     }
     return out
     // displayBars changes identity every tick; the offsets only move when bars are added or prepended.

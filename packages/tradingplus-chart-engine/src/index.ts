@@ -15,7 +15,8 @@ export {
   priceRangeIn,
   aggregateTail,
   setTimeShiftsFromBars,
-  realTime
+  realTime,
+  chartTime
 } from './scale'
 export { setPricePrecision, setTimezoneOffset } from './scale'
 export { axisTicks } from './axisTicks'

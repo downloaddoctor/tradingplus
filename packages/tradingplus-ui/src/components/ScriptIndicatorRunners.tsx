@@ -81,10 +81,11 @@ function Runner({
       const b = barsRef.current
       if (b.length === 0) return
       busy = true
+      if (dataKeyRef.current !== runKey) forceFull = true
       runKey = dataKeyRef.current
       lastSeq = ++runSeqRef.current
       const cols = columnsFor(chartId, b)
-      firstTime = cols.first
+      firstTime = b[0].rt ?? b[0].time
       if (lastFirst === null || cols.first !== lastFirst || Math.abs(b.length - lastLen) > 1) {
         tracking = true
         t0 = performance.now()

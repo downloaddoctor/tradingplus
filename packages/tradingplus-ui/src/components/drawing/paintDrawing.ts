@@ -1,4 +1,4 @@
-import { fractionPrice } from '@tradingplus/chart-engine'
+import { chartTime, fractionPrice } from '@tradingplus/chart-engine'
 import type { Bar, Viewport } from '@tradingplus/chart-engine'
 import type { Drawing, DrawingPoint, ToolType } from '../../state/store'
 import { TOOL_CAPS, resolveStyle } from '../../state/drawingStyle'
@@ -83,8 +83,8 @@ export function createDrawingPainter({
     const sp = priceOf(lv.stp)
     const entry = d.points[0].price
     if (tp === entry || sp === entry) return
-    const t0 = Math.min(d.points[0].time, d.points[1].time)
-    const t1 = Math.max(d.points[0].time, d.points[1].time)
+    const t0 = chartTime(Math.min(d.points[0].time, d.points[1].time))
+    const t1 = chartTime(Math.max(d.points[0].time, d.points[1].time))
     // the trade only starts once price has touched the entry; before that nothing is drawn
     const path: DrawingPoint[] = []
     let hit: 'target' | 'stop' | null = null
@@ -94,16 +94,16 @@ export function createDrawingPainter({
       const started = path.length > 0
       if (!started) {
         if (b.low > entry || b.high < entry) continue
-        path.push({ ...d.points[0], time: b.time, price: entry })
+        path.push({ ...d.points[0], time: b.rt ?? b.time, price: entry })
       }
       const stopHit = long ? b.low <= sp : b.high >= sp
       const tgtHit = long ? b.high >= tp : b.low <= tp
       if (stopHit || tgtHit) {
         hit = stopHit ? 'stop' : 'target'
-        path.push({ ...d.points[0], time: b.time, price: stopHit ? sp : tp })
+        path.push({ ...d.points[0], time: b.rt ?? b.time, price: stopHit ? sp : tp })
         break
       }
-      path.push({ ...d.points[0], time: b.time, price: b.close })
+      path.push({ ...d.points[0], time: b.rt ?? b.time, price: b.close })
     }
     if (path.length < 2) return
     const color =

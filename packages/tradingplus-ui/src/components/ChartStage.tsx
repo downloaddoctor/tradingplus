@@ -8,7 +8,7 @@ import { ReplayBar as ReplayBarRaw } from './lazyViews'
 import { LabelNav as LabelNavRaw } from './lazyViews'
 import type { NavKind } from './LabelNav'
 import { DEFAULT_CHART_ID as CHART_ID } from '../state/chartId'
-import { scriptIndicatorOverlays, lowerBound } from '../script/scriptIndicatorOverlays'
+import { scriptIndicatorOverlays, wallLowerBound } from '../script/scriptIndicatorOverlays'
 import { scriptPlotOverlays } from '../chart/overlayCache'
 import { replayStep } from '../chart/replayFeed'
 import { useStore } from '../state/store'
@@ -374,7 +374,7 @@ function ChartStageRaw({
                           if (!r) return null
                           if (r.dataKey !== undefined && r.dataKey !== dataKey) return null
                           if (r.overlay === false) return null
-                          const off = lowerBound(displayBars, r.firstTime)
+                          const off = wallLowerBound(displayBars, r.firstTime)
                           return (
                             <Fragment key={si.id}>
                               <BgColorOverlay
@@ -431,7 +431,7 @@ function ChartStageRaw({
                       if (!r) return null
                       if (r.dataKey !== undefined && r.dataKey !== dataKey) return null
                       if (r.overlay === false) return null
-                      const off = lowerBound(displayBars, r.firstTime)
+                      const off = wallLowerBound(displayBars, r.firstTime)
                       return (
                         <Fragment key={si.id}>
                           <ShapeOverlay
@@ -606,7 +606,7 @@ function ChartStageRaw({
                   bars={displayBars}
                   viewport={viewport}
                   series={r.series}
-                  offset={lowerBound(displayBars, r.firstTime)}
+                  offset={wallLowerBound(displayBars, r.firstTime)}
                   hlines={r.hlines ?? []}
                   fills={r.fills ?? []}
                   bgcolors={r.bgcolors ?? []}

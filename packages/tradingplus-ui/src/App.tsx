@@ -24,7 +24,7 @@ import { CanvasSettingsDialog } from './components/lazyDialogs'
 import type { NavKind } from './components/LabelNav'
 import { DEFAULT_CHART_ID as CHART_ID } from './state/chartId'
 import { ScriptIndicatorRunners as ScriptIndicatorRunnersRaw } from './components/ScriptIndicatorRunners'
-import { lowerBound } from './script/scriptIndicatorOverlays'
+import { lowerBound, wallLowerBound } from './script/scriptIndicatorOverlays'
 import { useStore } from './state/store'
 import { SyncDialog } from './components/lazyViews'
 import { OrdersDialog } from './components/lazyViews'
@@ -309,7 +309,7 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
     if (!panelTitle) setSheetFull(false)
   }, [panelTitle])
 
-  const { scriptOffset, scriptBars, runnerBars, scriptAnchorRef } = useScriptWindow(
+  const { scriptOffset, scriptBars, runnerBars, runnerKey, scriptAnchorRef } = useScriptWindow(
     displayBars,
     dataKey,
     symbolName,
@@ -327,8 +327,11 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
     for (const id of Object.keys(st.scriptIndResults)) {
       const r = st.scriptIndResults[id]
       if (r.firstTime === 0) continue
-      const idx = lowerBound(displayBars, r.firstTime)
-      if (idx >= displayBars.length || displayBars[idx]?.time !== r.firstTime) {
+      const idx = wallLowerBound(displayBars, r.firstTime)
+      if (
+        idx >= displayBars.length ||
+        (displayBars[idx]?.rt ?? displayBars[idx]?.time) !== r.firstTime
+      ) {
         st.setScriptIndResult(id, { series: [], firstTime: 0, overlay: true })
       }
     }
@@ -777,7 +780,7 @@ function ChartAppRaw({ boot }: { boot: Boot }) {
             />
           )}
         </Suspense>
-        <ScriptIndicatorRunners bars={runnerBars} chartId={CHART_ID} dataKey={dataKey} />
+        <ScriptIndicatorRunners bars={runnerBars} chartId={CHART_ID} dataKey={runnerKey} />
         <Suspense fallback={null}>
           {!fullscreen && mcpOpen && <McpPanel />}
           {!fullscreen && aiOpen && <AiChat />}

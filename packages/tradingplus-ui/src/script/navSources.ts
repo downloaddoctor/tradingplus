@@ -2,7 +2,7 @@ import type { Bar } from '@tradingplus/chart-engine'
 import { instrumentLabel } from '@tradingplus/data-adapters'
 import type { InputDef } from '@tradingplus/lang'
 import { DEFAULT_CHART_ID as CHART_ID } from '../state/chartId'
-import { lowerBound } from './scriptIndicatorOverlays'
+import { wallLowerBound } from './scriptIndicatorOverlays'
 import type { ScriptIndicator, ScriptIndResult, TradeUi } from '../state/store'
 import type { ReportMeta } from './strategyStats'
 
@@ -78,7 +78,7 @@ export function labelSources(
   for (const si of inds) {
     const r = results[si.id]
     if (!usable(si, r, timeframe)) continue
-    const ts = collect(r.draws ?? [], lowerBound(bars, r.firstTime))
+    const ts = collect(r.draws ?? [], wallLowerBound(bars, r.firstTime))
     if (ts.length > 0) out.push({ id: si.id, title: si.title || 'Script', times: ts })
   }
   return out
@@ -109,7 +109,7 @@ export function alertSources(
   for (const si of inds) {
     const r = results[si.id]
     if (!usable(si, r, timeframe)) continue
-    const ts = collect(r.alerts ?? [], lowerBound(bars, r.firstTime))
+    const ts = collect(r.alerts ?? [], wallLowerBound(bars, r.firstTime))
     if (ts.length > 0) out.push({ id: si.id, title: si.title || 'Script', times: ts })
   }
   return out
@@ -132,7 +132,7 @@ export function tradeSources(
   for (const si of inds) {
     const r = results[si.id]
     if (!usable(si, r, timeframe) || !r.trades) continue
-    const off = lowerBound(bars, r.firstTime)
+    const off = wallLowerBound(bars, r.firstTime)
     for (const t of r.trades) {
       const a = barTimeAt(bars, off + t.entryBar)
       if (a !== null) ts.push(a)
@@ -155,7 +155,7 @@ export function reportTrades(
   for (const si of inds) {
     const r = results[si.id]
     if (!usable(si, r, timeframe) || !r.trades) continue
-    const off = lowerBound(bars, r.firstTime)
+    const off = wallLowerBound(bars, r.firstTime)
     for (const t of r.trades) {
       if (t.open) continue
       out.push({ ...t, entryBar: t.entryBar + off, exitBar: t.exitBar + off })

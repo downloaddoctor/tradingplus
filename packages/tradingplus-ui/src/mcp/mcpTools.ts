@@ -465,7 +465,7 @@ const tools: Record<string, Tool> = {
     if (a.action === 'list')
       return round(mine().map((d) => ({ id: d.id, tool: d.tool, points: d.points, text: d.text })))
     const bars = host.getBars()
-    const last = bars[bars.length - 1].time
+    const last = bars[bars.length - 1].rt ?? bars[bars.length - 1].time
     let n = 0
     for (const it of (a.items ?? []) as Args[]) {
       const color = it.color || COLOR.warn

@@ -432,6 +432,18 @@ export function realTime(t: number): number {
   }
   return lo === 0 ? t : t + shifts[lo - 1].d
 }
+/** Inverse of realTime: the gap-closed chart time of a wall-clock time. */
+export function chartTime(rt: number): number {
+  if (shifts.length === 0) return rt
+  let lo = 0
+  let hi = shifts.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (shifts[mid].s + shifts[mid].d <= rt) lo = mid + 1
+    else hi = mid
+  }
+  return lo === 0 ? rt : rt - shifts[lo - 1].d
+}
 export function formatTime(t: number): string {
   const d = new Date(realTime(t) * 1000)
   const pad = (x: number) => String(x).padStart(2, '0')

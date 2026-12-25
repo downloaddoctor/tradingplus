@@ -117,5 +117,17 @@ export function useScriptWindow(
     grow()
     return subscribeViewport(grow)
   }, [displayBars, scriptOffset, scriptLen, fullData])
-  return { scriptOffset, scriptBars, runnerBars, scriptAnchorRef }
+  // The dataKey the runner bars really belong to: right after a symbol or interval change the bars are still the old
+  // step's, so results must be tagged with the key they were computed on, not with the key of the new selection.
+  const barsKeyRef = useRef(dataKey)
+  const runnerKey = useMemo(() => {
+    const rem = remoteRef.current
+    const stale =
+      displayBars.length > 0 &&
+      !!rem &&
+      (rem.id !== symbolName || rem.step !== nativeStep(rem.id, timeframe))
+    if (!stale) barsKeyRef.current = dataKey
+    return barsKeyRef.current
+  }, [displayBars, dataKey, symbolName, timeframe, remoteRef])
+  return { scriptOffset, scriptBars, runnerBars, runnerKey, scriptAnchorRef }
 }

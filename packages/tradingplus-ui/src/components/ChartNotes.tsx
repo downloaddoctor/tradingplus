@@ -8,7 +8,7 @@ import { useNotes } from '../workspace/notesStore'
 import type { ChartNote, NoteRef } from '../workspace/notesStore'
 import { useOrders } from '../trading/ordersStore'
 import { symKey } from '../trading/orders'
-import { lowerBound } from '../script/scriptIndicatorOverlays'
+import { wallLowerBound } from '../script/scriptIndicatorOverlays'
 
 const NOTE_EVENT = 'tradingplus:note'
 
@@ -53,7 +53,7 @@ function buildRefs(bars: Bar[], i: number, symbol: string): NoteRef[] {
     if (si.hidden) continue
     const r = st.scriptIndResults[si.id]
     if (!r) continue
-    const idx = i - lowerBound(bars, r.firstTime)
+    const idx = i - wallLowerBound(bars, r.firstTime)
     if (idx < 0) continue
     for (const s of r.series) {
       const v = s.values[idx]

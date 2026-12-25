@@ -3,6 +3,7 @@ import type { PointerEvent } from 'react'
 import type { Viewport } from '@tradingplus/chart-engine'
 import { formatPrice } from '@tradingplus/chart-engine'
 import { useStore } from '../state/store'
+import { Icon } from './Icon'
 
 /** Price-axis labels of triggered alerts (light grey bg, flashing with the line). Mount inside the price axis. */
 export function AlertPriceLabels({ viewport }: { viewport: Viewport }) {
@@ -152,7 +153,7 @@ export function PriceAlertLines({ viewport }: { viewport: Viewport }) {
             onPointerCancel={drop}
           >
             <div
-              className="absolute left-0 right-0 top-[5px] h-px"
+              className="absolute left-0 right-0 top-[5px] h-px opacity-70 transition-all duration-150 group-hover:top-[4px] group-hover:h-[2px] group-hover:opacity-100"
               style={{
                 backgroundImage:
                   'repeating-linear-gradient(to right, ' + color + ' 0 4px, transparent 4px 8px)'
@@ -165,12 +166,13 @@ export function PriceAlertLines({ viewport }: { viewport: Viewport }) {
             <button
               type="button"
               title="Remove alert"
-              className="invisible absolute bottom-[7px] right-8 cursor-pointer text-[10px] group-hover:visible max-md:visible"
+              aria-label="Remove alert"
+              className="pointer-events-none absolute right-10 top-1/2 flex h-[18px] w-[18px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-bg opacity-0 shadow-md ring-1 ring-border transition-all duration-150 hover:scale-110 hover:bg-down hover:text-bg group-hover:pointer-events-auto group-hover:opacity-100 max-md:pointer-events-auto max-md:opacity-100"
               style={{ color }}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => removePriceAlert(a.id)}
             >
-              ✕
+              <Icon name="x" size={11} />
             </button>
           </div>
         )
