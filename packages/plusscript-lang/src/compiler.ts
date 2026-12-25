@@ -160,7 +160,7 @@ export function compile(program: Program): Instruction[] {
           break
         }
         if (e.callee.endsWith('.new') && types.has(e.callee.slice(0, -4))) {
-          const tf = types.get(e.callee.slice(0, -4))!
+          const tf = types.get(e.callee.slice(0, -4)) ?? []
           tf.forEach((f, i) => {
             if (i < e.args.length) compileExpr(e.args[i])
             else if (f.init) compileExpr(f.init)
@@ -776,7 +776,8 @@ export function compile(program: Program): Instruction[] {
     emit('JMP', -1)
     const skip = code.length - 1
     for (const f of fnDecls) {
-      fns.get(f.name)!.addr = code.length
+      const rec = fns.get(f.name)
+      if (rec) rec.addr = code.length
       const savedLoops = loops.splice(0)
       inFn = true
       for (let k = f.params.length - 1; k >= 0; k--) emit('STORE', f.params[k])
@@ -791,7 +792,8 @@ export function compile(program: Program): Instruction[] {
   }
   for (const s of program.body) if (s.kind !== 'fn') compileStmt(s)
   for (const p of pending) {
-    const fn = fns.get(p.name)!
+    const fn = fns.get(p.name)
+    if (!fn) continue
     code[p.idx].arg = `${fn.addr}:${fn.argc}`
   }
   emit('HALT')

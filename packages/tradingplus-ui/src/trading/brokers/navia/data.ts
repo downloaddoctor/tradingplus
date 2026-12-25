@@ -325,7 +325,7 @@ export function useNaviaData(): AccountData {
     .filter((o) => isWorking(o.status) && o.ordno && naviaChartSym(o.exch, o.tsym ?? ''))
     .map((o) => ({
       log: timeline(rawOrders, [o.ordno]),
-      id: o.ordno!,
+      id: o.ordno ?? '',
       sym: naviaChartSym(o.exch, o.tsym ?? '') ?? '',
       name: nameOf(naviaChartSym(o.exch, o.tsym ?? '') ?? ''),
       side: o.trantype?.toUpperCase() === 'SELL' ? ('SELL' as const) : ('BUY' as const),
@@ -338,7 +338,11 @@ export function useNaviaData(): AccountData {
       cancel: async () => {
         const a = naviaAccount()
         if (!a) throw new Error('Navia not logged in')
-        const r = await naviaCancelOrder({ ...a, ordno: o.ordno!, cl_ord_id: o.cl_ord_id ?? '' })
+        const r = await naviaCancelOrder({
+          ...a,
+          ordno: o.ordno ?? '',
+          cl_ord_id: o.cl_ord_id ?? ''
+        })
         if (r.Status && r.Status.toUpperCase() !== 'OK')
           throw new Error(r.Message ?? 'Cancel failed')
         // NaviaReply has no StatusCode: the order may not exist any more, so reload either way
@@ -350,7 +354,7 @@ export function useNaviaData(): AccountData {
     .filter(({ o }) => naviaChartSym(o.exch, o.tsym ?? ''))
     .map(({ o, log }) => ({
       log,
-      id: o.ordno!,
+      id: o.ordno ?? '',
       sym: naviaChartSym(o.exch, o.tsym ?? '') ?? '',
       name: nameOf(naviaChartSym(o.exch, o.tsym ?? '') ?? ''),
       side: o.trantype?.toUpperCase() === 'SELL' ? ('SELL' as const) : ('BUY' as const),

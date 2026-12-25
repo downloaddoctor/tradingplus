@@ -109,7 +109,7 @@ export function axisTicks(
   const first = bars[0].time
   const last = bars[n - 1].time
   let levels: Cand[][]
-  if (hit) levels = c0!.levels
+  if (hit && c0) levels = c0.levels
   else {
     let times: number[] = []
     const before = Math.min(2000, Math.floor((first - from) / barSeconds))

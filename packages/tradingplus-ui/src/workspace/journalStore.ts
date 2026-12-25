@@ -176,7 +176,7 @@ export async function shrinkImage(url: string): Promise<string> {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
-  c.getContext('2d')!.drawImage(img, 0, 0, w, h)
+  c.getContext('2d')?.drawImage(img, 0, 0, w, h)
   return c.toDataURL('image/jpeg', 0.85)
 }
 

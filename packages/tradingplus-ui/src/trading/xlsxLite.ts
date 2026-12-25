@@ -62,7 +62,9 @@ export async function readXlsx(buf: ArrayBuffer): Promise<(string | number)[][]>
     .sort((a, b) => parseInt(a.replace(/\D/g, ''), 10) - parseInt(b.replace(/\D/g, ''), 10))
   if (sheets.length === 0) throw new Error('No worksheet found')
   const rows: (string | number)[][] = []
-  for (const r of Array.from(xml(files.get(sheets[0])!).getElementsByTagName('row'))) {
+  for (const r of Array.from(
+    xml(files.get(sheets[0]) ?? new Uint8Array()).getElementsByTagName('row')
+  )) {
     const row: (string | number)[] = []
     for (const c of Array.from(r.getElementsByTagName('c'))) {
       const t = c.getAttribute('t')

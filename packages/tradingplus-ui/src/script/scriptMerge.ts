@@ -33,7 +33,7 @@ export function parseBundle(text: string): ScriptBundle {
   // versions are only listed under a library script: rebuild a missing one from its newest version
   for (const v of [...versions].sort((a, b) => b.time - a.time)) {
     if (!scripts.some((s) => s.id === v.scriptId)) {
-      scripts.push({ id: v.scriptId!, title: v.title, source: v.source })
+      scripts.push({ id: v.scriptId ?? '', title: v.title, source: v.source })
     }
   }
   if (scripts.length === 0) throw new Error('no scripts found in this file')
@@ -61,6 +61,9 @@ export function mergeBundle(
     added.push(def)
     ids.set(s.id, id)
   }
-  const versions = incoming.versions.map((v) => ({ ...v, scriptId: ids.get(v.scriptId!)! }))
+  const versions = incoming.versions.map((v) => ({
+    ...v,
+    scriptId: ids.get(v.scriptId ?? '') ?? v.scriptId
+  }))
   return { added, versions, ids }
 }

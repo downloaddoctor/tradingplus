@@ -198,7 +198,8 @@ function series(key: string, ind: IndicatorConfig, bars: Bar[]): Record<string, 
   // recursive state, because indicator state is a pure function of the WHOLE sequence:
   // resuming mid-way would silently skip bars and serve a partial/stale overlay. A full
   // recompute here is correct and happens at most once per history chunk prepend.
-  const use = e!
+  if (!e) return {}
+  const use = e
   const resumeOk =
     use.c === 0 ||
     (use.first === bars[0].time &&
@@ -208,7 +209,7 @@ function series(key: string, ind: IndicatorConfig, bars: Bar[]): Record<string, 
   if (!resumeOk) {
     e = { sig, first: bars[0].time, c: 0, lastTime: 0, lastClose: 0, state: sp.init, pts: {} }
   }
-  const cur = e!
+  const cur = e
   cur.first = bars[0].time
   // Advance committed state over newly closed bars only.
   for (let i = cur.c; i < closed; i++) {

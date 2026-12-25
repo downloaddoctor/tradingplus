@@ -155,7 +155,7 @@ function capture(maxW: number) {
     const c = document.createElement('canvas')
     c.width = w
     c.height = h
-    c.getContext('2d')!.drawImage(img, 0, 0, w, h)
+    c.getContext('2d')?.drawImage(img, 0, 0, w, h)
     return {
       image: c.toDataURL('image/png').split(',')[1],
       mimeType: 'image/png',

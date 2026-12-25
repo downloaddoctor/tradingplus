@@ -62,8 +62,8 @@ export class WebGLRenderer {
     this.gl = gl
     this.program = this.createProgram(VS, FS)
     gl.useProgram(this.program)
-    this.vao = gl.createVertexArray()!
-    this.vbo = gl.createBuffer()!
+    this.vao = must(gl.createVertexArray(), 'vertex array')
+    this.vbo = must(gl.createBuffer(), 'buffer')
 
     gl.bindVertexArray(this.vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo)
@@ -652,7 +652,7 @@ export class WebGLRenderer {
     const { gl } = this
     try {
       const prog = this.createProgram(VS_C, FS)
-      const vao = gl.createVertexArray()!
+      const vao = must(gl.createVertexArray(), 'vertex array')
       gl.bindVertexArray(vao)
       for (let i = 0; i < 3; i++) {
         gl.enableVertexAttribArray(i)
@@ -736,7 +736,7 @@ export class WebGLRenderer {
     const cap = Math.max(1024, Math.ceil(n * 1.25))
     const cpu = new Float32Array(cap * INST_F)
     fillInst(cpu, bars, 0, n, t0, pBase, byPrev)
-    const buf = c ? c.buf : gl.createBuffer()!
+    const buf = c ? c.buf : must(gl.createBuffer(), 'buffer')
     gl.bindBuffer(gl.ARRAY_BUFFER, buf)
     gl.bufferData(gl.ARRAY_BUFFER, cpu, gl.DYNAMIC_DRAW)
     c = {
@@ -866,7 +866,7 @@ export class WebGLRenderer {
         batch.mode = mode
         gl.bindBuffer(gl.ARRAY_BUFFER, batch.buf)
       } else {
-        const buf = gl.createBuffer()!
+        const buf = must(gl.createBuffer(), 'buffer')
         batch = { sig, buf, count: arr.length / 6, mode }
         this.batches.set(key, batch)
         gl.bindBuffer(gl.ARRAY_BUFFER, buf)
@@ -884,7 +884,7 @@ export class WebGLRenderer {
     const { gl } = this
     const vs = this.compileShader(gl.VERTEX_SHADER, vsSrc)
     const fs = this.compileShader(gl.FRAGMENT_SHADER, fsSrc)
-    const program = gl.createProgram()!
+    const program = must(gl.createProgram(), 'program')
     gl.attachShader(program, vs)
     gl.attachShader(program, fs)
     gl.linkProgram(program)
@@ -896,7 +896,7 @@ export class WebGLRenderer {
 
   private compileShader(type: number, src: string): WebGLShader {
     const { gl } = this
-    const shader = gl.createShader(type)!
+    const shader = must(gl.createShader(type), 'shader')
     gl.shaderSource(shader, src)
     gl.compileShader(shader)
     if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
@@ -904,4 +904,9 @@ export class WebGLRenderer {
     }
     return shader
   }
+}
+
+function must<T>(v: T | null, what: string): T {
+  if (v === null) throw new Error('WebGL: could not create ' + what)
+  return v
 }

@@ -133,7 +133,9 @@ const setFlag = () => {
 const gate = swEnabled && !hadController && !window.crossOriginIsolated && !readFlag()
 
 const mount = () => {
-  createRoot(document.getElementById('root')!).render(
+  const rootEl = document.getElementById('root')
+  if (!rootEl) return
+  createRoot(rootEl).render(
     <React.StrictMode>
       <ErrorBoundary>
         {new URLSearchParams(window.location.search).get('bench') === '1' ? (

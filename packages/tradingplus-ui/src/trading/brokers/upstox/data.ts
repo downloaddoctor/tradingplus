@@ -205,7 +205,7 @@ export function useUpstoxData(): AccountData {
     ...snap.orders
       .filter((o) => !DONE.test(o.status ?? ''))
       .map((o) => ({
-        id: o.order_id!,
+        id: o.order_id ?? '',
         sym: liveSym(o),
         name: liveName(o),
         side: o.transaction_type ?? null,
@@ -217,8 +217,8 @@ export function useUpstoxData(): AccountData {
         modify: /^(LIMIT|SL|SL-M)$/i.test(o.order_type ?? '')
           ? (c: { price: number; qty: number }) =>
               modifyUpstox(
-                o.order_id!,
-                o.order_type!,
+                o.order_id ?? '',
+                o.order_type ?? '',
                 o.validity,
                 o.price,
                 o.quantity,
@@ -226,20 +226,20 @@ export function useUpstoxData(): AccountData {
                 c.qty
               )
           : undefined,
-        cancel: () => cancel({ id: o.order_id!, kind: 'order', text: liveName(o) })
+        cancel: () => cancel({ id: o.order_id ?? '', kind: 'order', text: liveName(o) })
       })),
     ...snap.gtt
       .filter((g) => g.rules?.some((r) => !RULE_DONE.test(r.status ?? '')))
       .map((g) => ({
-        id: g.gtt_order_id!,
+        id: g.gtt_order_id ?? '',
         sym: liveSym(g),
         name: liveName(g),
         side: g.transaction_type ?? null,
         text: 'GTT ' + g.quantity,
         price: null,
         ltp: null,
-        detail: g.rules!.map((r) => r.strategy + ' ' + r.trigger_price).join(', '),
-        cancel: () => cancel({ id: g.gtt_order_id!, kind: 'gtt', text: liveName(g) })
+        detail: (g.rules ?? []).map((r) => r.strategy + ' ' + r.trigger_price).join(', '),
+        cancel: () => cancel({ id: g.gtt_order_id ?? '', kind: 'gtt', text: liveName(g) })
       }))
   ]
   const closed = tradesOf(orders).map((t) => ({ ...t, name: names.get(t.sym) ?? nameOf(t.sym) }))

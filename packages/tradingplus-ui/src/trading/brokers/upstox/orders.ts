@@ -105,7 +105,7 @@ async function sendUpstox(t: Ticket, ltp: number): Promise<void> {
     {
       strategy: 'ENTRY',
       trigger_type: t.type === 'STOP' ? (t.side === 'BUY' ? 'ABOVE' : 'BELOW') : 'IMMEDIATE',
-      trigger_price: t.type === 'MARKET' ? ltp : t.price!
+      trigger_price: t.type === 'MARKET' ? ltp : (t.price ?? 0)
     },
     ...(t.tp !== undefined
       ? [{ strategy: 'TARGET', trigger_type: 'IMMEDIATE', trigger_price: t.tp }]
@@ -167,7 +167,7 @@ export async function liveRows(key?: string): Promise<LiveRow[]> {
     ...mine(orders)
       .filter((o) => !DONE.test(o.status ?? ''))
       .map((o) => ({
-        id: o.order_id!,
+        id: o.order_id ?? '',
         kind: 'order' as const,
         text:
           name(o) +
@@ -184,14 +184,14 @@ export async function liveRows(key?: string): Promise<LiveRow[]> {
         g.rules?.some((r) => !/completed|cancelled|failed|expired/i.test(r.status ?? ''))
       )
       .map((g) => ({
-        id: g.gtt_order_id!,
+        id: g.gtt_order_id ?? '',
         kind: 'gtt' as const,
         text:
           name(g) +
           'GTT ' +
           g.quantity +
           ' · ' +
-          g.rules!.map((r) => r.strategy + ' ' + r.trigger_price).join(', ')
+          (g.rules ?? []).map((r) => r.strategy + ' ' + r.trigger_price).join(', ')
       }))
   ]
 }
