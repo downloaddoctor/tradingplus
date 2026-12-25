@@ -175,7 +175,8 @@ export const useTrading = create<TradingState>((set, get) => ({
   removeAccount: (id) => {
     const s = get()
     if (s.accounts.length < 2 || !s.accounts.some((a) => a.id === id)) return
-    if (id === s.activeId) get().switchAccount(s.accounts.find((a) => a.id !== id)!.id)
+    const other = s.accounts.find((a) => a.id !== id)
+    if (id === s.activeId && other) get().switchAccount(other.id)
     const accounts = get().accounts.filter((a) => a.id !== id)
     delete states[id]
     set({ accounts })
@@ -338,7 +339,7 @@ export function placePaper(t: Ticket, ltp: number): boolean {
       side: t.side,
       type: t.type,
       qty: t.qty,
-      price: t.price!,
+      price: t.price ?? 0,
       sl: t.sl,
       tp: t.tp
     }
@@ -347,7 +348,7 @@ export function placePaper(t: Ticket, ltp: number): boolean {
   })
   const resting =
     t.type !== 'MARKET' &&
-    (t.price! - ltp) * (t.side === 'BUY' ? 1 : -1) * (t.type === 'LIMIT' ? 1 : -1) < 0
+    ((t.price ?? 0) - ltp) * (t.side === 'BUY' ? 1 : -1) * (t.type === 'LIMIT' ? 1 : -1) < 0
   tradeToast({
     kind: resting ? 'placed' : 'executed',
     title: typeName(t.type) + (resting ? ' order placed on' : ' order executed on'),

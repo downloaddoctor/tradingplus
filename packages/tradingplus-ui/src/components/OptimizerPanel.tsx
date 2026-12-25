@@ -342,7 +342,7 @@ export function OptimizerPanel({ bars }: { bars: Bar[] }) {
                 <button
                   type="button"
                   className={smallBtn + ' ml-auto'}
-                  onClick={() => apply(out.best!.inputs)}
+                  onClick={() => out.best && apply(out.best.inputs)}
                 >
                   Apply
                 </button>

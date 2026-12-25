@@ -459,7 +459,8 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
     })
   }
   const priceAt = (e: PointerEvent) => {
-    const rect = rootRef.current!.getBoundingClientRect()
+    const rect = rootRef.current?.getBoundingClientRect()
+    if (!rect) return viewport.top
     const y = Math.min(rect.height, Math.max(0, e.clientY - rect.top))
     return viewport.top - (y / rect.height) * span
   }
@@ -467,7 +468,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
   // on an unfilled order or draft, a TP / SL released on the entry chip is unset; a filled position keeps it (breakeven)
   const commitLevel = (L: GroupLay, k: Level, v: number) => {
     const away = Math.abs(v - L.price)
-    if (L.g.key === 'pos' || (away / span) * rootRef.current!.clientHeight > BOX_H)
+    if (L.g.key === 'pos' || (away / span) * (rootRef.current?.clientHeight ?? 0) > BOX_H)
       L.g.setLevel(k, v)
     else if (L.g[k] !== undefined) L.g.setLevel(k, undefined)
   }
@@ -538,13 +539,15 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
         e.preventDefault()
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
-        const r = rootRef.current!.getBoundingClientRect()
+        const r = rootRef.current?.getBoundingClientRect()
+        if (!r) return
         grabX.current = e.clientX - r.left - (r.width - chipX)
       },
       onPointerMove: (e: PointerEvent<HTMLElement>) => {
         if (grabX.current === null || !e.currentTarget.hasPointerCapture(e.pointerId)) return
 
-        const r = rootRef.current!.getBoundingClientRect()
+        const r = rootRef.current?.getBoundingClientRect()
+        if (!r) return
         moved.current = Date.now()
         const left = e.clientX - r.left - grabX.current
         setChipX(Math.round(Math.min(r.width - 60, Math.max(w + TIP + 8, r.width - left))))

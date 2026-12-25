@@ -124,7 +124,7 @@ function OrdersPanel({ active, onGo }: Props) {
     setSort({ key, dir: key === 'sym' ? 1 : -1 })
     setSortMenu(false)
   }
-  const [, sortLabel, sortIcon] = SORTS.find(([k]) => k === sort.key)!
+  const [, sortLabel, sortIcon] = SORTS.find(([k]) => k === sort.key) ?? SORTS[0]
   const flipSort = () => setSort((s) => ({ ...s, dir: s.dir === 1 ? -1 : 1 }))
   const days: { key: string; items: (ClosedItem | DroppedItem)[]; pnl: number }[] = []
   if (tab === 'closed') {

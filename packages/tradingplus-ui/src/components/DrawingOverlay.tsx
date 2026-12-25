@@ -249,7 +249,7 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
   }, [magnet])
 
   const getXY = (e: { clientX: number; clientY: number }) => {
-    const rect = wrapRef.current!.getBoundingClientRect()
+    const rect = wrapRef.current?.getBoundingClientRect() ?? { left: 0, top: 0 }
     return { x: e.clientX - rect.left, y: e.clientY - rect.top }
   }
 
@@ -742,12 +742,12 @@ export function DrawingOverlay({ viewport, bars }: { bars: Bar[]; viewport: View
           value={editText}
           onChange={(e) => setEditText(e.target.value)}
           onBlur={() => {
-            updateDrawing(editingId!, (d) => ({ ...d, text: editText }))
+            if (editingId) updateDrawing(editingId, (d) => ({ ...d, text: editText }))
             setEditingId(null)
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
-              updateDrawing(editingId!, (d) => ({ ...d, text: editText }))
+              if (editingId) updateDrawing(editingId, (d) => ({ ...d, text: editText }))
               setEditingId(null)
             }
             if (e.key === 'Escape') setEditingId(null)

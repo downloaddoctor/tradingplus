@@ -58,15 +58,16 @@ function check(t: Ticket, ltp: number | null, live: boolean, rules: OrderRules):
   if (!(t.qty > 0)) return 'Enter a quantity'
   if (rules.lot >= 1 && !Number.isInteger(t.qty)) return 'Quantity must be a whole number'
   if (t.qty < rules.lot - 1e-9) return 'Minimum quantity is ' + rules.lot
-  if (t.type !== 'MARKET' && !(t.price! > 0)) return 'Enter a price'
+  const px = t.price ?? 0
+  if (t.type !== 'MARKET' && !(px > 0)) return 'Enter a price'
   // exchange limits apply to Indian instruments; other demo symbols may trade fractions
   const broken = isIndianSym(t.sym)
     ? ruleError(rules, t.qty, t.type === 'MARKET' ? undefined : t.price)
     : null
   if (broken) return broken
-  if (t.type === 'STOP' && (t.price! - ltp) * (t.side === 'BUY' ? 1 : -1) <= 0)
+  if (t.type === 'STOP' && (px - ltp) * (t.side === 'BUY' ? 1 : -1) <= 0)
     return 'Stop entry must be ' + (t.side === 'BUY' ? 'above' : 'below') + ' the market'
-  return levelError(t.side, t.type === 'MARKET' ? ltp : t.price!, t.sl, t.tp)
+  return levelError(t.side, t.type === 'MARKET' ? ltp : px, t.sl, t.tp)
 }
 
 /**

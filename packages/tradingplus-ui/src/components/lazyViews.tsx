@@ -3,8 +3,7 @@ import type { ComponentType, ReactNode } from 'react'
 
 // Everything outside the chart, its indicators and the proxy gate loads on first render of the view, not in the first chunk.
 // Each wrapper keeps the original name and props, so callers only differ by import path.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyFn = (props: any) => ReactNode
+type AnyFn = (props: never) => ReactNode
 
 // Returns a component of the same type as the loaded one, so callers keep their prop types.
 function lazyView<C extends AnyFn>(load: () => Promise<{ default: C }>): C {

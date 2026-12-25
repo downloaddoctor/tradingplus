@@ -26,7 +26,7 @@ export function PerformanceDialog({ data, onClose }: { data: AccountData; onClos
     if (p.ltp === null) return
     pricedCost += cost
     value += Math.abs(p.net) * p.ltp * p.mult
-    unreal += pnlOf(p)!
+    unreal += pnlOf(p) ?? 0
   })
   const waiting = data.loading || (data.open.length > 0 && !pricedCost)
   const total = unreal + data.realized

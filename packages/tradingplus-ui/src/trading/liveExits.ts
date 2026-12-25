@@ -76,6 +76,7 @@ function orderWithExits(o: PendingItem): PendingItem {
   const modify = o.modify
   const product = o.product
   if (!modify || o.price === null || !o.side) return o
+  const side = o.side
   return {
     ...o,
     modify: async (c) => {
@@ -84,7 +85,7 @@ function orderWithExits(o: PendingItem): PendingItem {
       if (product && ('sl' in c || 'tp' in c))
         await setLiveOrderExits(o.id, {
           sym: o.sym,
-          side: o.side!,
+          side,
           type: c.type ?? 'LIMIT',
           qty: c.qty,
           price: c.price,
