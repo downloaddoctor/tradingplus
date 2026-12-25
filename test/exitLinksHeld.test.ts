@@ -126,16 +126,16 @@ describe('held toasts and closes', () => {
     expect(sent.slice(1)).toEqual([{ side: 'BUY', type: 'MARKET', qty: 10 }])
   })
 
-  it('a failed close is reported loudly and not retried', async () => {
+  it('a failed close is reported loudly and retried', async () => {
     await armed()
     failSend = true
     vi.setSystemTime(Date.now() + 6000)
     await tick(90)
     expect(rejectToast).toHaveBeenCalledWith(
       'heldfake:X',
-      expect.stringContaining('Close the position yourself'),
+      expect.stringContaining('Retrying the close'),
       undefined,
-      expect.stringContaining('close NOT sent')
+      expect.stringContaining('Close failed (1/3)')
     )
     expect(sent).toHaveLength(1)
     expect(toastHeads()).not.toContain('Stop loss hit')

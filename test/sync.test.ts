@@ -22,7 +22,7 @@ function frame(text: string) {
   return Buffer.concat([Buffer.from([0x81, 0x80 | data.length]), mask, body])
 }
 
-function open(id: string, origin: string) {
+function open(id: string, origin: string, host = '') {
   return new Promise<HubSocket>((resolve, reject) => {
     const headers: Record<string, string> = {
       connection: 'Upgrade',
@@ -31,6 +31,7 @@ function open(id: string, origin: string) {
       'sec-websocket-version': '13'
     }
     if (origin) headers.origin = origin
+    if (host) headers.host = host
     const req = http.request({
       host: '127.0.0.1',
       port: port(),
@@ -137,6 +138,14 @@ describe('sync hub: only the own page opens or links the server', () => {
     expect(await sendConnect('own-link-1', 'http://127.0.0.1:' + port(), true)).toEqual(['000001'])
     expect(await sendConnect('foreign-unlink', 'http://example.com', false)).toEqual(['000001'])
     expect(await sendConnect('own-link-2', '', false)).toEqual([])
+  })
+  it('ignores a lan request whose Host is a hostname (DNS rebinding)', async () => {
+    const before = lanCalls
+    const s = await open('rebind-page', 'http://evil.example:' + port(), 'evil.example:' + port())
+    s.write(frame(JSON.stringify({ type: 'lan' })))
+    await wait()
+    s.destroy()
+    expect(lanCalls).toBe(before)
   })
   it('delivers through the REST fallback', async () => {
     const before = lanCalls

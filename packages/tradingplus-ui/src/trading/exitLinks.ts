@@ -6,7 +6,7 @@
 // Then the position is read; after the entry filled the levels are only held here (the broker never gets a stop or target order), and when the price reaches one the position is closed with one MARKET order. Once
 // the position is flat the watch ends, with nothing to cancel. While the price stays at a level and the read found nothing new,
 // it is read again at most every RETRY_MS. Rules:
-// - every order is sent once and never retried; a failed close is reported loudly instead;
+// - an entry is sent once and never retried; a failed close is retried (it re-reads the position first, so it never closes twice) up to MAX_CLOSE_TRIES times, then reported loudly;
 // - the watcher lives in this app: while it is closed, nothing protects the position, and a price gap can skip a level before the close goes out;
 // - a link caught mid-send after a reload is dropped, because what reached the broker is unknown.
 import { market } from '@tradingplus/data-adapters'
@@ -35,6 +35,7 @@ interface Link {
   order?: string
   // consecutive reads that found the position closed
   zero?: number
+  fails?: number
   made: number
 }
 
@@ -43,12 +44,19 @@ const KEY = 'exitLinks'
 const LIFE_MS = 20 * 3600 * 1000
 // the least time between two reads for one link while its price level stays reached
 const RETRY_MS = 5000
+const MAX_CLOSE_TRIES = 3
 const EPS = 1e-6
 const KEEP_OPEN = 'Stop loss / target are sent after the entry fills, by this app: keep it open'
 
 let links: Link[] = []
 let loading: Promise<void> | undefined
 let busy = false
+const queued = new Set<Link>()
+const drain = (): void => {
+  const next = [...queued].filter((l) => links.includes(l))
+  queued.clear()
+  if (next.length) void settle(next)
+}
 // the exit level a tick reached before the broker was read: a price that bounces back must not cancel the exit
 const hits = new Map<string, { lv: 'sl' | 'tp'; px: number }>()
 const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -141,6 +149,52 @@ function onTick(l: Link, p: number): void {
   void settle([l])
 }
 
+const down = new Set<string>()
+const misses = new Map<string, number>()
+function feedState(l: Link, up: boolean): void {
+  if (!feeds.has(l.id)) return
+  if (!up) {
+    if (down.has(l.id)) return
+    down.add(l.id)
+    heldToast(
+      l.sym,
+      'Price feed lost',
+      'Stop loss / target are not watched until the price feed is back: check your position'
+    )
+  } else if (down.delete(l.id))
+    heldToast(l.sym, 'Price feed back', 'Stop loss / target are watched again', { quiet: true })
+}
+function unreadable(l: Link): boolean {
+  const n = (misses.get(l.id) ?? 0) + 1
+  misses.set(l.id, n)
+  if (n === 3 && l.phase === 'armed')
+    heldToast(
+      l.sym,
+      'Cannot read position',
+      'The broker position could not be read 3 times: stop loss / target may not close, check your position'
+    )
+  return true
+}
+function retryClose(l: Link, why: string): boolean {
+  l.fails = (l.fails ?? 0) + 1
+  if (l.fails >= MAX_CLOSE_TRIES) return false
+  rejectToast(
+    l.sym,
+    why + '. Retrying the close',
+    undefined,
+    'Close failed (' + l.fails + '/' + MAX_CLOSE_TRIES + ')'
+  )
+  if (!retryTimers.has(l.id))
+    retryTimers.set(
+      l.id,
+      setTimeout(() => {
+        retryTimers.delete(l.id)
+        readAt.set(l.id, Date.now())
+        void settle([l])
+      }, RETRY_MS)
+    )
+  return true
+}
 function watch(l: Link): void {
   if (feeds.has(l.id)) return
   const s = market.stream(l.sym, 60)
@@ -156,15 +210,19 @@ function watch(l: Link): void {
     l.id,
     s.open(
       (u) => onTick(l, 'bar' in u ? u.bar.close : u.price),
-      () => undefined
+      (up) => feedState(l, up)
     )
   )
 }
 
 function unwatch(id: string): void {
-  feeds.get(id)?.()
+  const stop = feeds.get(id)
+  feeds.delete(id)
+  stop?.()
   feeds.delete(id)
   readAt.delete(id)
+  down.delete(id)
+  misses.delete(id)
   lastPx.delete(id)
   hits.delete(id)
   clearTimeout(retryTimers.get(id))
@@ -194,8 +252,9 @@ async function step(l: Link): Promise<boolean> {
   const m = getBrokerModule(l.broker)?.emulated
   if (!m) return false
   const net = await m.netQty(probe(l))
-  if (net === null) return true
+  if (net === null) return unreadable(l)
   const got = held(l, net)
+  misses.delete(l.id)
   if (l.phase === 'entry') {
     if (got + EPS < l.qty) return true
     if (l.sl === undefined && l.tp === undefined) return false
@@ -226,6 +285,7 @@ async function step(l: Link): Promise<boolean> {
         side: opp
       })
     } catch (e) {
+      if (retryClose(l, (e as Error).message)) return true
       rejectToast(
         l.sym,
         (e as Error).message + '. Close the position yourself.',
@@ -249,7 +309,7 @@ async function step(l: Link): Promise<boolean> {
 }
 
 async function settle(list: Link[]): Promise<void> {
-  if (busy) return
+  if (busy) return void list.forEach((l) => queued.add(l))
   busy = true
   try {
     const gone = new Set<string>()
@@ -257,7 +317,7 @@ async function settle(list: Link[]): Promise<void> {
       try {
         if (!(await step(l))) gone.add(l.id)
       } catch {
-        // the broker could not be asked this time
+        unreadable(l)
       }
     }
     if (gone.size) {
@@ -267,6 +327,7 @@ async function settle(list: Link[]): Promise<void> {
     }
   } finally {
     busy = false
+    drain()
   }
 }
 

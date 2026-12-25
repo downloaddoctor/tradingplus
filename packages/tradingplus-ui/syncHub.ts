@@ -40,12 +40,20 @@ const devices = new Map<string, Dev>()
 // origin of the live website the offline server was downloaded from; its page counts as the server's own (set by attach)
 let siteOrigin = ''
 
+const plainHost = (h: string): boolean =>
+  h === 'localhost' ||
+  h.endsWith('.local') ||
+  h.startsWith('[') ||
+  /^\d{1,3}(\.\d{1,3}){3}$/.test(h)
 function sameOrigin(req: IncomingMessage): boolean {
   const o = req.headers.origin
   if (!o) return true
   try {
     const u = new URL(o)
-    return u.host === req.headers.host || (siteOrigin !== '' && u.origin === siteOrigin)
+    return (
+      (u.host === req.headers.host && plainHost(u.hostname)) ||
+      (siteOrigin !== '' && u.origin === siteOrigin)
+    )
   } catch {
     return false
   }
