@@ -41,6 +41,16 @@ const POLL_MS = 3000
 const CATCHUP_S = 10
 // epoch seconds each watched symbol was last priced by the paper ticker
 const seenAt = new Map<string, number>()
+const SEEN_KEY = 'paperSeenAt'
+const saveSeen = (): void => void saveKv(SEEN_KEY, Object.fromEntries(seenAt))
+let seenLoaded: Promise<void> | undefined
+const loadSeen = (): Promise<void> =>
+  (seenLoaded ??= loadKv<Record<string, number>>(SEEN_KEY, {})
+    .then((m) => {
+      for (const [k, v] of Object.entries(m ?? {}))
+        if (typeof v === 'number' && !seenAt.has(k)) seenAt.set(k, v)
+    })
+    .catch(() => undefined))
 // bumped when a paper account that is not shown changes (device sync watches it)
 let rev = 0
 export const paperRev = (): number => rev
@@ -403,12 +413,13 @@ export function usePaperTicker(): void {
     const ctl = new AbortController()
     const load = async () => {
       try {
+        await loadSeen()
         const q = await market.quotes(ids, ctl.signal)
         const nowS = Math.floor(Date.now() / 1000)
         // candles the app did not see (hidden tab, sleep): replay their high and low so a touch between two prices still fills
         const missed: Record<string, { time: number; low: number; high: number }[]> = {}
         for (const id of ids) {
-          const since = seenAt.get(id) ?? nowS
+          const since = Math.max(seenAt.get(id) ?? nowS, nowS - 86400)
           if (nowS - since > CATCHUP_S) {
             try {
               missed[id] = (await market.newer(id, 60, since)).filter((b) => b.time >= since)
@@ -419,6 +430,7 @@ export function usePaperTicker(): void {
           }
           seenAt.set(id, nowS)
         }
+        saveSeen()
         if (ctl.signal.aborted) return
         const now = useTrading.getState()
         for (const { id: accId } of now.accounts) {
@@ -471,6 +483,7 @@ export function usePaperTicker(): void {
       document.removeEventListener('visibilitychange', onShow)
       // a symbol that is no longer watched must not replay old candles against a later order
       for (const id of ids) seenAt.delete(id)
+      saveSeen()
     }
   }, [key])
 }

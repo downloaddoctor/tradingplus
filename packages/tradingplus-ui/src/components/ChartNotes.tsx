@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Bar, Viewport } from '@tradingplus/chart-engine'
-import { formatCrosshairTime, formatPrice } from '@tradingplus/chart-engine'
+import { chartTime, formatCrosshairTime, formatPrice } from '@tradingplus/chart-engine'
 import { Icon } from './Icon'
 import { getCrosshair } from '../chart/crosshairStore'
 import { useStore } from '../state/store'
@@ -226,7 +226,7 @@ export function ChartNotes({
     setDraft({
       text: '',
       tags: [],
-      time: bs[i].time,
+      time: rtOf(bs[i]),
       at: rep ? st.replay.time : undefined,
       price: price ?? c?.price ?? bs[i].close,
       refs: buildRefs(bs, i, sym)
@@ -251,14 +251,16 @@ export function ChartNotes({
 
   const visible = useMemo(
     () =>
-      all.filter((n) => n.sym === symbol && (!replay.active || (n.at ?? n.time) <= replay.time)),
+      all.filter(
+        (n) => n.sym === symbol && (!replay.active || (n.at ?? chartTime(n.time)) <= replay.time)
+      ),
     [all, symbol, replay.active, replay.time]
   )
 
   const spanX = viewport.right - viewport.left || 1
   const spanY = viewport.top - viewport.bottom || 1
   const pos = (n: { time: number; price: number }) => ({
-    x: ((n.time - viewport.left) / spanX) * 100,
+    x: ((chartTime(n.time) - viewport.left) / spanX) * 100,
     y: (1 - (n.price - viewport.bottom) / spanY) * 100
   })
   const selNote = sel ? all.find((n) => n.id === sel) : undefined
@@ -280,7 +282,7 @@ export function ChartNotes({
   }
 
   const head = (n: { time: number; price: number; at?: number }) =>
-    formatCrosshairTime(n.at ?? n.time, 0) + ' · ' + formatPrice(n.price)
+    formatCrosshairTime(n.at ?? chartTime(n.time), 0) + ' · ' + formatPrice(n.price)
 
   return (
     <div className="pointer-events-none absolute inset-y-0 left-0 right-[var(--price-w)] z-[var(--z-overlay)] overflow-hidden">

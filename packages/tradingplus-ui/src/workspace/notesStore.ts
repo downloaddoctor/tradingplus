@@ -14,7 +14,7 @@ export interface ChartNote {
   sym: string
   // interval label, e.g. '5m'
   tf: string
-  // chart time of the bar it sits on
+  // wall-clock time of the bar it sits on (bar.rt ?? bar.time), projected with chartTime
   time: number
   // replay cursor time when it was written (1m resolution); absent outside replay
   at?: number

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { visibleInterval } from '../data'
+import { tabShown, visibleInterval } from '../data'
 import { getBroker, getCredential } from '@tradingplus/data-adapters'
 import { forget, onForget, ordersChanged, shared } from './shared'
 
@@ -236,6 +236,16 @@ export function useBrokerSource(src: BrokerSource, account: string | null): Brok
       forget(src.watchKey ?? src.id + ':')
     }, WATCH_MS)
   }, [src, watching, state])
+
+  // a hidden tab skips the visible poll: reload the lists as soon as the tab is shown again
+  useEffect(() => {
+    if (!account) return
+    const onShow = () => {
+      if (tabShown()) forget(src.watchKey ?? src.id + ':')
+    }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [src, account])
 
   const addNeed = (set: string) =>
     setExtras((e) => (e[view]?.includes(set) ? e : { ...e, [view]: [...(e[view] ?? []), set] }))

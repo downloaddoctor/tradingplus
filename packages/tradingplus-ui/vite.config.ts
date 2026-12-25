@@ -54,6 +54,8 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: '../../dist',
       emptyOutDir: true,
+      // web-llm is the opt-in offline model runtime (about 6 MB, loaded lazily, never precached): the one chunk expected above 500 kB
+      chunkSizeWarningLimit: 6500,
       rollupOptions: {
         output: {
           manualChunks(id: string) {

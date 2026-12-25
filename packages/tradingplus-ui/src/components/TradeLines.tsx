@@ -216,7 +216,7 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
       const side: Side = o.side ?? 'BUY'
       const qty = o.qty ?? (Number(o.text) || 0)
       const pin = moving[o.id] ?? {},
-        at = pin.price ?? o.price!,
+        at = pin.price ?? o.price ?? 0,
         sl = 'sl' in pin ? pin.sl : o.sl,
         tp = 'tp' in pin ? pin.tp : o.tp
       const word = (v: number) =>
@@ -428,9 +428,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
     setDraft({
       sym: symbol,
       side,
-      type: ltp === null ? 'LIMIT' : restingType(side, o.price!, ltp),
+      type: ltp === null ? 'LIMIT' : restingType(side, o.price ?? 0, ltp),
       qty: o.qty ?? (Number(o.text) || 0),
-      price: o.price!,
+      price: o.price ?? 0,
       sl: o.sl,
       tp: o.tp,
       product: o.product ?? useTradeSettings.getState().product,
@@ -447,9 +447,9 @@ function TradeLinesView({ viewport, symbol }: { viewport: Viewport; symbol: stri
           ? Promise.reject(
               new Error('Stop orders are not allowed on this account · only market or limit orders')
             )
-          : moveTo(o.id, { price: t.price ?? o.price!, sl: t.sl, tp: t.tp }, () =>
+          : moveTo(o.id, { price: t.price ?? o.price ?? 0, sl: t.sl, tp: t.tp }, () =>
               modify({
-                price: t.price ?? o.price!,
+                price: t.price ?? o.price ?? 0,
                 qty: t.qty,
                 type: t.type === 'MARKET' ? undefined : t.type,
                 sl: t.sl,

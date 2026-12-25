@@ -51,7 +51,7 @@ function toggleComment(t: string, s: number, e: number): Result {
     const allCommented = nonEmpty.length > 0 && nonEmpty.every((l) => /^\s*\/\//.test(l))
     if (allCommented) return line.replace(/^(\s*)\/\/ ?/, '$1')
     if (line.trim() === '') return line
-    const mi = Math.min(...nonEmpty.map((l) => /^\s*/.exec(l)![0].length))
+    const mi = Math.min(...nonEmpty.map((l) => (/^\s*/.exec(l)?.[0] ?? '').length))
     return line.slice(0, mi) + '// ' + line.slice(mi)
   })
 }
@@ -102,7 +102,7 @@ function deleteLines(t: string, s: number, e: number): Result {
 function enter(t: string, s: number, e: number): Result {
   const a = ls(t, s)
   const head = t.slice(a, s)
-  const ind = /^[ \t]*/.exec(head)![0]
+  const ind = /^[ \t]*/.exec(head)?.[0] ?? ''
   const trimmed = head.trimEnd()
   const last = trimmed[trimmed.length - 1]
   const opens = last === '{' || last === '(' || last === '['
@@ -178,7 +178,7 @@ function compute(t: string, s: number, e: number, k: ReactKeyboardEvent): Result
   if (key === 'Enter') return enter(t, s, e)
   if (key === 'Home' && !k.shiftKey) {
     const a = ls(t, s)
-    const first = a + /^[ \t]*/.exec(t.slice(a, le(t, s)))![0].length
+    const first = a + (/^[ \t]*/.exec(t.slice(a, le(t, s)))?.[0] ?? '').length
     const p = s === first ? a : first
     return { sel: [p, p] }
   }

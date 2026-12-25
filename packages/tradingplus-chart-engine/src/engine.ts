@@ -27,16 +27,16 @@ export class ChartRenderer {
 
   render(bars: Bar[], viewport: Viewport, options: RenderOptions = {}) {
     if (this.gl) this.gl.render(bars, viewport, options)
-    else this.c2d!.render(bars, viewport, options)
+    else this.c2d?.render(bars, viewport, options)
   }
 
   resize() {
     if (this.gl) this.gl.resize()
-    else this.c2d!.resize()
+    else this.c2d?.resize()
   }
 
   destroy() {
     if (this.gl) this.gl.destroy()
-    else this.c2d!.destroy()
+    else this.c2d?.destroy()
   }
 }

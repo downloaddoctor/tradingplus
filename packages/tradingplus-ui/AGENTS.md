@@ -334,11 +334,14 @@ vite config also serves and emits scripts/tradingplus-proxy.cjs and scripts/sync
 ## INVARIANTS
 UI and stores never touch localStorage, sessionStorage or indexedDB directly
 a store is not synced before markReady for it
-drawing points and script results are matched in wall-clock time (bar.rt ?? bar.time), never in gap-closed chart time
+drawing points, chart notes and script results are matched in wall-clock time (bar.rt ?? bar.time), never in gap-closed chart time
 the proxy refuses loopback and private targets and cross-origin pages
 
 ## GOTCHAS
 the first stored bar change invalidates sig and psig in the dataset index after append and prepend
+
+## USER-INTENT
+no migration of drawings saved before wall-clock storage (no production data exists): never add one
 
 ## DEBT
 drawings saved before wall-clock storage stay in old gap-closed time on gapped data (no migration; ungapped data is unaffected)
