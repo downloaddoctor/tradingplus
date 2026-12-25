@@ -46,7 +46,8 @@ const LIFE_MS = 20 * 3600 * 1000
 const RETRY_MS = 5000
 const MAX_CLOSE_TRIES = 3
 const EPS = 1e-6
-const KEEP_OPEN = 'Stop loss / target are sent after the entry fills, by this app: keep it open'
+const KEEP_OPEN =
+  'Stop loss / target are sent after the entry fills, by this app: keep it open, closing it leaves the position unprotected'
 
 let links: Link[] = []
 let loading: Promise<void> | undefined
@@ -267,10 +268,15 @@ async function step(l: Link): Promise<boolean> {
     if (l.sl === undefined && l.tp === undefined) return false
     save()
     arm(l)
-    heldToast(l.sym, 'Exits armed', 'Entry filled: this app watches the stop loss and target', {
-      side: l.side,
-      quiet: true
-    })
+    heldToast(
+      l.sym,
+      'Exits armed',
+      'Entry filled: this app watches the stop loss and target. Closing the app leaves the position unprotected',
+      {
+        side: l.side,
+        quiet: true
+      }
+    )
     l.zero = 0
     return true
   }

@@ -145,10 +145,15 @@ export function fireAllTestToasts(): void {
       tradeToast({ kind: 'cancelled', title: 'Cancel request sent for', symbol: sym, side: 'BUY' }),
     () => rejectToast(sym, 'Cannot place MIS orders at this time', 'BUY', '1 limit'),
     () =>
-      heldToast(sym, 'Exits armed', 'Entry filled: this app watches the stop loss and target', {
-        side: 'BUY',
-        quiet: true
-      }),
+      heldToast(
+        sym,
+        'Exits armed',
+        'Entry filled: this app watches the stop loss and target. Closing the app leaves the position unprotected',
+        {
+          side: 'BUY',
+          quiet: true
+        }
+      ),
     () =>
       heldToast(sym, 'Stop loss hit', 'App-held level reached: position closed at market', {
         side: 'SELL'
