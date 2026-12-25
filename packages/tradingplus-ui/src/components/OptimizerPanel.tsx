@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Bar } from '@tradingplus/chart-engine'
 import { Dropdown } from './Dropdown'
 import type { InputDef, SeriesData } from '@tradingplus/lang'
+import { toSeriesData } from '../bars/seriesData'
 import { useStore } from '../state/store'
 import { startOptimize } from '../script/optimizerPool'
 import type {
@@ -31,15 +32,7 @@ const smallBtn = SMALL_BTN + ' py-1'
 type Bounds = { min?: number; max?: number; step?: number }
 
 function toSeries(bars: Bar[], n: number): SeriesData {
-  const s = bars.slice(Math.max(0, bars.length - n))
-  return {
-    time: s.map((b) => b.rt ?? b.time),
-    open: s.map((b) => b.open),
-    high: s.map((b) => b.high),
-    low: s.map((b) => b.low),
-    close: s.map((b) => b.close),
-    volume: s.map((b) => b.volume ?? 0)
-  }
+  return toSeriesData(bars, Math.max(0, bars.length - n))
 }
 
 // Sweep range centred on the input's default (half to double), clamped to its min/max.

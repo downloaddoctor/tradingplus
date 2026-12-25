@@ -3,6 +3,7 @@ import type { Bar } from '@tradingplus/data-adapters'
 import { BoundedMap, detectGaps } from '@tradingplus/data-adapters'
 import { aggregateBars } from '@tradingplus/chart-engine'
 import type { SeriesData } from '@tradingplus/lang'
+import { toSeriesData } from '../bars/seriesData'
 import { runBacktest, monteCarlo } from '@tradingplus/backtester'
 import type { Grid, ScoreKey, Summary } from '@tradingplus/backtester'
 import { startOptimize } from '../script/optimizerPool'
@@ -42,15 +43,6 @@ const round = (v: unknown): unknown =>
     )
   )
 
-const toSeries = (bars: Bar[]): SeriesData => ({
-  time: bars.map((b) => b.rt ?? b.time),
-  open: bars.map((b) => b.open),
-  high: bars.map((b) => b.high),
-  low: bars.map((b) => b.low),
-  close: bars.map((b) => b.close),
-  volume: bars.map((b) => b.volume ?? 0)
-})
-
 interface Held {
   label: string
   tf: number
@@ -87,8 +79,8 @@ async function resolve(host: Host, a: Args): Promise<Held> {
     bars,
     trainBars: bars.slice(0, cut),
     cut,
-    train: toSeries(bars.slice(0, cut)),
-    holdout: toSeries(bars.slice(cut))
+    train: toSeriesData(bars, 0, cut),
+    holdout: toSeriesData(bars, cut)
   }
   cache.set(key, held)
   return held

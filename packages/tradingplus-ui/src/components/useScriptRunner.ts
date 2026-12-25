@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Bar } from '@tradingplus/chart-engine'
 import type { SeriesData } from '@tradingplus/lang'
+import { toSeriesData } from '../bars/seriesData'
 import { instrumentLabel, market } from '@tradingplus/data-adapters'
 import { useStore } from '../state/store'
 import { PARTIAL_WARMUP, STATEFUL_RE, mergePartial } from '../script/scriptMergePartial'
@@ -60,23 +61,7 @@ export function useScriptRunner(bars: Bar[], attachRef: MutableRefObject<() => v
   // The script sees a flat candle series; the UI slices it to the latest
   // 5000 bars before passing it down.
   const seriesData = useMemo<SeriesData>(() => {
-    const n = bars.length
-    const time = new Float64Array(n)
-    const open = new Float64Array(n)
-    const high = new Float64Array(n)
-    const low = new Float64Array(n)
-    const close = new Float64Array(n)
-    const volume = new Float64Array(n)
-    for (let i = 0; i < n; i++) {
-      const b = bars[i]
-      time[i] = b.rt ?? b.time
-      open[i] = b.open
-      high[i] = b.high
-      low[i] = b.low
-      close[i] = b.close
-      volume[i] = b.volume ?? 0
-    }
-    return { time, open, high, low, close, volume }
+    return toSeriesData(bars)
   }, [bars])
 
   const createWorker = () => {
