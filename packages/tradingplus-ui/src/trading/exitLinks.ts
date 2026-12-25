@@ -49,6 +49,9 @@ const KEEP_OPEN = 'Stop loss / target are sent after the entry fills, by this ap
 let links: Link[] = []
 let loading: Promise<void> | undefined
 let busy = false
+// the exit level a tick reached before the broker was read: a price that bounces back must not cancel the exit
+const hits = new Map<string, { lv: 'sl' | 'tp'; px: number }>()
+const retryTimers = new Map<string, ReturnType<typeof setTimeout>>()
 // open price streams, one per link
 const feeds = new Map<string, () => void>()
 const readAt = new Map<string, number>(),
@@ -115,10 +118,26 @@ function hitLevel(l: Link, p: number): 'sl' | 'tp' | undefined {
 function onTick(l: Link, p: number): void {
   if (!(p > 0)) return
   lastPx.set(l.id, p)
-  if (!reached(l, p)) return
-  const now = Date.now()
-  if (now - (readAt.get(l.id) ?? 0) < RETRY_MS) return
-  readAt.set(l.id, now)
+  if (l.phase === 'armed' && !hits.has(l.id)) {
+    const lv = hitLevel(l, p)
+    if (lv !== undefined) hits.set(l.id, { lv, px: p })
+  }
+  if (!reached(l, p) && !hits.has(l.id)) return
+  const wait = RETRY_MS - (Date.now() - (readAt.get(l.id) ?? 0))
+  if (wait > 0) {
+    // too soon to read again: read once the wait is over, even when the price has moved away by then
+    if (!retryTimers.has(l.id))
+      retryTimers.set(
+        l.id,
+        setTimeout(() => {
+          retryTimers.delete(l.id)
+          readAt.set(l.id, Date.now())
+          void settle([l])
+        }, wait)
+      )
+    return
+  }
+  readAt.set(l.id, Date.now())
   void settle([l])
 }
 
@@ -147,6 +166,9 @@ function unwatch(id: string): void {
   feeds.delete(id)
   readAt.delete(id)
   lastPx.delete(id)
+  hits.delete(id)
+  clearTimeout(retryTimers.get(id))
+  retryTimers.delete(id)
 }
 
 function start(): void {
@@ -186,15 +208,19 @@ async function step(l: Link): Promise<boolean> {
     l.zero = 0
     return true
   }
-  const px = lastPx.get(l.id)
-  const lv = px === undefined ? undefined : hitLevel(l, px)
+  // the level a tick reached, even when the price has bounced back while the broker was read
+  const last = lastPx.get(l.id)
+  const live = last === undefined ? undefined : hitLevel(l, last)
+  const latched = hits.get(l.id)
+  const lv = live ?? latched?.lv
+  const at = live !== undefined ? last : latched?.px
   if (got > EPS && lv !== undefined) {
     const opp: Ticket['side'] = l.side === 'BUY' ? 'SELL' : 'BUY'
     const name = lv === 'sl' ? 'Stop loss' : 'Target'
     try {
       await m.send(
         { sym: l.sym, side: opp, type: 'MARKET', qty: got, product: l.product },
-        px as number
+        at as number
       )
       heldToast(l.sym, name + ' hit', 'App-held level reached: position closed at market', {
         side: opp
@@ -255,6 +281,7 @@ export function moveExit(m: BrokerModule, sym: string, k: 'sl' | 'tp', price: nu
   for (const l of links) {
     if (l.broker !== m.id || l.sym !== sym || l.phase !== 'armed') continue
     l[k] = price
+    hits.delete(l.id)
     hit = true
   }
   if (hit) save()
@@ -289,6 +316,7 @@ export function setLinkExits(broker: string, sym: string, c: { sl?: number; tp?:
     if (l.broker !== broker || l.sym !== sym || l.phase !== 'armed') continue
     l.sl = c.sl
     l.tp = c.tp
+    hits.delete(l.id)
     hit = true
   }
   if (hit) save()

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { visibleInterval } from '../data'
+import { tabShown, visibleInterval } from '../data'
 import { create } from 'zustand'
 import { market } from '@tradingplus/data-adapters'
 import { getBroker, listBrokers } from '@tradingplus/data-adapters'
@@ -8,7 +8,7 @@ import type { BrokerMargin } from './brokers/registry'
 export type { BrokerMargin, LiveRow } from './brokers/registry'
 import { loadKv, saveKv } from '../data/storage'
 import { ordersChanged } from './shared'
-import { emptyPaper, fill, tick } from './paperEngine'
+import { emptyPaper, fill, sweepBar, tick } from './paperEngine'
 import { rejectToast, tradeToast } from '../alerts/toastBuilders'
 import { DEFAULTS, useTradeSettings } from './tradeSettings'
 import type { MarginKind, MarginProfile } from './tradeSettings'
@@ -37,6 +37,10 @@ const stateKey = (id: string) => (id === 'main' ? KEY : KEY + ':' + id)
 const states: Record<string, PaperState> = {}
 import { useChartPrice } from './chartPrice'
 const POLL_MS = 3000
+// a gap longer than this since a symbol was last priced (hidden tab, sleep, offline) is replayed from its 1m candles
+const CATCHUP_S = 10
+// epoch seconds each watched symbol was last priced by the paper ticker
+const seenAt = new Map<string, number>()
 // bumped when a paper account that is not shown changes (device sync watches it)
 let rev = 0
 export const paperRev = (): number => rev
@@ -400,13 +404,32 @@ export function usePaperTicker(): void {
     const load = async () => {
       try {
         const q = await market.quotes(ids, ctl.signal)
+        const nowS = Math.floor(Date.now() / 1000)
+        // candles the app did not see (hidden tab, sleep): replay their high and low so a touch between two prices still fills
+        const missed: Record<string, { time: number; low: number; high: number }[]> = {}
+        for (const id of ids) {
+          const since = seenAt.get(id) ?? nowS
+          if (nowS - since > CATCHUP_S) {
+            try {
+              missed[id] = (await market.newer(id, 60, since)).filter((b) => b.time >= since)
+            } catch {
+              // seenAt stays: the next poll tries the same span again
+              continue
+            }
+          }
+          seenAt.set(id, nowS)
+        }
         if (ctl.signal.aborted) return
         const now = useTrading.getState()
         for (const { id: accId } of now.accounts) {
           const shown = accId === now.activeId
           const before = shown ? now.paper : states[accId]
           if (!before) continue
-          const after = ids.reduce((s, id) => (q[id] ? tick(s, id, q[id].price) : s), before)
+          const after = ids.reduce((st, id) => {
+            let n = st
+            for (const b of missed[id] ?? []) n = sweepBar(n, id, b.low, b.high)
+            return q[id] ? tick(n, id, q[id].price) : n
+          }, before)
           if (after === before) continue
           if (shown) now.update(() => after)
           else {
@@ -420,11 +443,23 @@ export function usePaperTicker(): void {
         // retried on the next poll
       }
     }
+    // a hidden tab skips the visible poll and throttles timers: poll slowly in the background and at once on return
+    const onShow = () => {
+      if (tabShown()) void load()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    const bg = window.setInterval(() => {
+      if (!tabShown()) void load()
+    }, 15000)
     void load()
     const stop = visibleInterval(() => void load(), POLL_MS)
     return () => {
       ctl.abort()
       stop()
+      window.clearInterval(bg)
+      document.removeEventListener('visibilitychange', onShow)
+      // a symbol that is no longer watched must not replay old candles against a later order
+      for (const id of ids) seenAt.delete(id)
     }
   }, [key])
 }

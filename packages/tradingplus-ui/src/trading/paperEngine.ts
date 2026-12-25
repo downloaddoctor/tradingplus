@@ -114,6 +114,41 @@ export function fill(
   return { ...s, positions, realized, marks: marks.slice(-200), closed: closedList }
 }
 
+/**
+ * Applies one candle's range (low to high) of a symbol: stop loss / target of an open position first (the stop wins when
+ * both sit inside the candle), then resting orders. Fills happen at the level that was touched, not at the last price.
+ * Used to catch up on candles the app did not see (hidden tab). Returns s itself when nothing happened.
+ */
+export function sweepBar(s: PaperState, sym: string, lo: number, hi: number): PaperState {
+  let out = s
+  const p = s.positions[sym]
+  if (p) {
+    const dir = Math.sign(p.qty)
+    const stopped = p.sl !== undefined && (dir > 0 ? lo <= p.sl : hi >= p.sl)
+    const target = p.tp !== undefined && (dir > 0 ? hi >= p.tp : lo <= p.tp)
+    if (stopped || target) {
+      const level = (stopped ? p.sl : p.tp) as number
+      out = fill(out, sym, dir > 0 ? 'SELL' : 'BUY', Math.abs(p.qty), level)
+    }
+  }
+  for (const o of s.orders) {
+    if (o.sym !== sym) continue
+    const buy = o.side === 'BUY'
+    const touched =
+      o.type === 'LIMIT'
+        ? buy
+          ? lo <= o.price
+          : hi >= o.price
+        : buy
+          ? hi >= o.price
+          : lo <= o.price
+    if (!touched) continue
+    out = { ...out, orders: out.orders.filter((x) => x.id !== o.id) }
+    out = fill(out, sym, o.side, o.qty, o.price, o.sl, o.tp)
+  }
+  return out
+}
+
 /** Applies one price: triggers resting orders, then stop loss / target. Returns s itself when nothing happened. */
 export function tick(s: PaperState, sym: string, ltp: number): PaperState {
   let out = s
